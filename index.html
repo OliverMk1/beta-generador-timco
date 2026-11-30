@@ -490,7 +490,8 @@ async function cargar(){
       // 2.58: notas del administrador en el plan (la nube solo se las da a los administradores).
       sb.from('notas_plan').select('fecha,placa,nota').gte('fecha',new Date(Date.now()-21*86400000).toISOString().slice(0,10)),
       // 2.66: entradas y salidas del taller (si la nube aún no tiene el paso 13, queda vacío)
-      sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400),
+      // 2.74: quien tiene la vista simple (Bryan, Roy) no usa Taller: no se le baja
+      simple()?Promise.resolve({data:[],error:null}):sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400),
       // 2.72: cotizaciones (si la nube aún no tiene el paso 17, la pestaña no aparece)
       sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300)]);
     if(o.error||t.error) throw (o.error||t.error);
@@ -515,6 +516,7 @@ async function cargar(){
     S.porPend={}; for(const x of S.trab) if(x.pendiente_id){ const a=S.porPend[x.pendiente_id]; if(!a||x.estado==='HECHO'||(x.estado==='ANULADO'&&a!=='HECHO')) S.porPend[x.pendiente_id]=x.estado; }
     S.reg_ok=!rg.error; S.reg=rg.data||[]; S.est=es.data||[]; S.mov=(tm&&!tm.error)?(tm.data||[]):null;
     S.cot=(ct&&!ct.error)?(ct.data||[]):null;
+    recordarSimple();
     S.notas=Object.fromEntries(((np&&!np.error&&np.data)||[]).filter(n=>n.nota).map(n=>[n.fecha+'|'+n.placa,n.nota]));
     $('dlFlota').innerHTML=Object.keys(S.flota).map(p=>`<option value="${esc(p)}">`).join('');
     $('dlTec').innerHTML=tecs.filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.nombre)}">`).join('');
@@ -566,6 +568,8 @@ function render(){
   { const pr=(S.mov||[]).filter(m=>m.salio_en&&new Date(m.salio_en)>Date.now()&&!S.est.some(e=>e.placa===m.placa)).length, nt=S.est.length+pr;
     $('nTal').hidden=!nt; $('nTal').textContent=nt; }
   $('tPend').hidden=!esAdm(); if(S.tab==='pend'&&!esAdm()) S.tab='plan';
+  for(const k of OCULTAS_SIMPLE){ const bt=document.querySelector(`nav.tabs button[data-tab='${k}']`); if(bt) bt.hidden=simple(); }
+  if(simple()&&OCULTAS_SIMPLE.includes(S.tab)){ S.tab='plan'; irA('plan'); return; }
   const verCot=Array.isArray(S.cot)&&(esAdm()||puede('cotiza')); $('tCot').hidden=!verCot; if(S.tab==='cot'&&!verCot) S.tab='plan';
   { const nc=verCot?S.cot.filter(c=>esAdm()?c.estado==='EN_REVISION':(c.estado==='AJUSTE'&&c.creado_por===S.uid)).length:0;
     $('nCot').hidden=!nc; $('nCot').textContent=nc; }
@@ -706,6 +710,10 @@ const trDe = oid => S.trab.filter(t=>t.orden_id===oid);
 const esAdm = () => !!(S.me && S.me.es_admin);
 // 2.72: permisos por técnico (los pone el maestro en la nube): foto_opcional, crea_ordenes, cotiza
 const puede = k => !!(S.me && S.me[k]);
+// 2.74: vista simple: sin Aceite, Taller ni Auxilios (no les corresponden)
+const OCULTAS_SIMPLE = ['ace','tal','aux'];
+const simple = () => { if(S.me) return !esAdm() && puede('vista_simple'); try{ return !!S.uid && localStorage.getItem('timco_vs')===S.uid; }catch(_){ return false; } };
+const recordarSimple = () => { try{ if(simple()) localStorage.setItem('timco_vs', S.uid); else localStorage.removeItem('timco_vs'); }catch(_){} };
 const fotoLibre = id => esAdm() || (puede('foto_opcional') && !((S.trab.find(t=>t.id===id)||{}).foto_obligatoria));
 const espsMias = () => Object.entries(CAT).filter(([k])=>esAdm()||misEsps().includes(k)).map(([,v])=>v);
 // Cada técnico ve solo las órdenes de su especialidad (además de la regla de la nube).
