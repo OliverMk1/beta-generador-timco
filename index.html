@@ -106,7 +106,7 @@ h2.sec{font-family:var(--f-display);font-size:19px;margin:18px 0 8px;letter-spac
 .buscar{margin-top:12px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.tabs .wrap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding-block:6px}
-nav.tabs button{appearance:none;border:0;background:none;color:var(--muted);font:600 12px var(--f-body);display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:8px;cursor:pointer;position:relative}
+nav.tabs button{appearance:none;border:0;background:none;color:var(--muted);font:600 11px/1.15 var(--f-body);overflow-wrap:anywhere;display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:8px;cursor:pointer;position:relative}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current="page"]{color:var(--steel);background:var(--surface-2)}
 nav.tabs .badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(--accent);color:var(--accent-ink);font:700 10px var(--f-mono);border-radius:999px;padding:1px 5px}
@@ -227,6 +227,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
     <section id="pHist" data-p="hist" hidden></section>
     <section id="pAux" data-p="aux" hidden></section>
     <section id="pTal" data-p="tal" hidden></section>
+    <section id="pCot" data-p="cot" hidden></section>
     <section id="pPend" data-p="pend" hidden>
       <div class="adm"><button class="btn primary" data-rg="PENDIENTE">+ Nuevo pendiente</button><button class="btn" id="pGenNueva">Generar orden</button></div>
       <div class="chips pvis" id="pVistas"><button class="chip" data-pv="vig" aria-pressed="true">📋 Vigentes</button><button class="chip" data-pv="his" aria-pressed="false">✅ Historial</button><button class="chip" data-pv="ale" aria-pressed="false">⚠️ Otras alertas</button></div>
@@ -244,6 +245,7 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
     <button data-tab="pend" id="tPend" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Pendientes</button>
     <button data-tab="tal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-7h10v7M7 17h10"/></svg>Taller<span class="badge" id="nTal" hidden></span></button>
     <button data-tab="aux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Auxilios<span class="badge" id="nAux" hidden></span></button>
+    <button data-tab="cot" id="tCot" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h10v18l-5-3-5 3z"/><path d="M10 8h4M10 12h4"/></svg>Cotizar<span class="badge" id="nCot" hidden></span></button>
   </div></nav>
 </section>
 
@@ -398,7 +400,9 @@ const ERRORES = {
   FOTO_GRANDE:'La foto es demasiado pesada. Tómala de nuevo con buena luz.',
   FOTO_FORMATO:'Esa foto no se pudo abrir (puede estar en formato HEIC). Elige otra o tómala con «Tomar foto».',
   PENDIENTE_NO_DISPONIBLE:'Algún trabajo ya entró en otra orden mientras elegías. Vuelve a elegir la placa.',
-  FALTA_PLACA:'Escribe la placa.', FALTA_ESPECIALIDAD:'Elige la especialidad.'
+  FALTA_PLACA:'Escribe la placa.', FALTA_ESPECIALIDAD:'Elige la especialidad.',
+  FALTA_PRECIO:'Escribe el precio.', NO_SE_PUEDE:'Esa cotización ya cambió de estado. Actualiza la lista.',
+  DEMASIADAS_FOTOS:'Son demasiadas fotos (máximo 6).'
 };
 const S = { ord:[], trab:[], tec:{}, me:null, uid:null, plan:null, ace:null, esp:'TODAS', verCerradas:false,
             open:new Set(), sheet:null, urls:{}, tab:'plan', bOrd:'', semAce:'', bAce:'', histTodos:false, cola:[],
@@ -476,7 +480,7 @@ async function todo(armar){
 async function cargar(){
   try{
     const desdeReg=new Date(Date.now()-45*86400000).toISOString().slice(0,10);
-    const [o,t,tc,pb,rg,es,np,tm] = await Promise.all([
+    const [o,t,tc,pb,rg,es,np,tm,ct] = await Promise.all([
       todo(()=>sb.from('ordenes').select('*').like('id','OS-%').order('id')),
       todo(()=>sb.from('trabajos').select('*').like('orden_id','OS-%').order('criticidad',{ascending:false}).order('id')),
       sb.from('tecnicos').select('*'),
@@ -486,7 +490,9 @@ async function cargar(){
       // 2.58: notas del administrador en el plan (la nube solo se las da a los administradores).
       sb.from('notas_plan').select('fecha,placa,nota').gte('fecha',new Date(Date.now()-21*86400000).toISOString().slice(0,10)),
       // 2.66: entradas y salidas del taller (si la nube aún no tiene el paso 13, queda vacío)
-      sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400)]);
+      sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400),
+      // 2.72: cotizaciones (si la nube aún no tiene el paso 17, la pestaña no aparece)
+      sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300)]);
     if(o.error||t.error) throw (o.error||t.error);
     S.ord=o.data||[]; S.trab=t.data||[];
     const tecs=tc.data||[]; S.tec=Object.fromEntries(tecs.map(x=>[x.id,x.nombre]));
@@ -508,6 +514,7 @@ async function cargar(){
     S.ops=(pub.flota&&pub.flota.datos&&pub.flota.datos.op)||{}; S.emp=(pub.flota&&pub.flota.datos&&pub.flota.datos.emp)||{};
     S.porPend={}; for(const x of S.trab) if(x.pendiente_id){ const a=S.porPend[x.pendiente_id]; if(!a||x.estado==='HECHO'||(x.estado==='ANULADO'&&a!=='HECHO')) S.porPend[x.pendiente_id]=x.estado; }
     S.reg_ok=!rg.error; S.reg=rg.data||[]; S.est=es.data||[]; S.mov=(tm&&!tm.error)?(tm.data||[]):null;
+    S.cot=(ct&&!ct.error)?(ct.data||[]):null;
     S.notas=Object.fromEntries(((np&&!np.error&&np.data)||[]).filter(n=>n.nota).map(n=>[n.fecha+'|'+n.placa,n.nota]));
     $('dlFlota').innerHTML=Object.keys(S.flota).map(p=>`<option value="${esc(p)}">`).join('');
     $('dlTec').innerHTML=tecs.filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.nombre)}">`).join('');
@@ -517,7 +524,8 @@ async function cargar(){
   render();
 }
 async function firmarFotos(){
-  const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])]).filter(p=>p&&!S.urls[p]))];
+  const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])])
+    .concat((S.cot||[]).flatMap(c=>c.fotos||[])).filter(p=>p&&!S.urls[p]))];
   if(!faltan.length) return;
   try{ const { data } = await sb.storage.from('evidencias').createSignedUrls(faltan, 3600);
     (data||[]).forEach(d=>{ if(d.signedUrl) S.urls[d.path]=d.signedUrl; }); }catch(_){}
@@ -533,6 +541,7 @@ function suscribir(){
     .on('postgres_changes',{event:'*',schema:'public',table:'estadias'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'notas_plan'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'taller_movimientos'},pronto)
+    .on('postgres_changes',{event:'*',schema:'public',table:'cotizaciones'},pronto)
     .subscribe(st=>{ if(st==='SUBSCRIBED') live(true,'En vivo'); });
   clearInterval(sondeo); sondeo=setInterval(()=>{ cargar(); enviarCola(); }, 30000);
 }
@@ -557,7 +566,10 @@ function render(){
   { const pr=(S.mov||[]).filter(m=>m.salio_en&&new Date(m.salio_en)>Date.now()&&!S.est.some(e=>e.placa===m.placa)).length, nt=S.est.length+pr;
     $('nTal').hidden=!nt; $('nTal').textContent=nt; }
   $('tPend').hidden=!esAdm(); if(S.tab==='pend'&&!esAdm()) S.tab='plan';
-  if(S.tab==='pend') pintarPend(); else if(S.tab==='plan') pintarPlan(); else if(S.tab==='ord') pintarOrdenes(); else if(S.tab==='ace') pintarAceite(); else if(S.tab==='aux') pintarAux(); else if(S.tab==='tal') pintarTaller(); else pintarHist();
+  const verCot=Array.isArray(S.cot)&&(esAdm()||puede('cotiza')); $('tCot').hidden=!verCot; if(S.tab==='cot'&&!verCot) S.tab='plan';
+  { const nc=verCot?S.cot.filter(c=>esAdm()?c.estado==='EN_REVISION':(c.estado==='AJUSTE'&&c.creado_por===S.uid)).length:0;
+    $('nCot').hidden=!nc; $('nCot').textContent=nc; }
+  if(S.tab==='pend') pintarPend(); else if(S.tab==='plan') pintarPlan(); else if(S.tab==='ord') pintarOrdenes(); else if(S.tab==='ace') pintarAceite(); else if(S.tab==='aux') pintarAux(); else if(S.tab==='tal') pintarTaller(); else if(S.tab==='cot') pintarCot(); else pintarHist();
 }
 
 // ---------- Plan del día ----------
@@ -692,10 +704,14 @@ document.querySelectorAll('[data-cerrar="nota"]').forEach(b=>b.onclick=()=>$('sh
 // ---------- Órdenes ----------
 const trDe = oid => S.trab.filter(t=>t.orden_id===oid);
 const esAdm = () => !!(S.me && S.me.es_admin);
+// 2.72: permisos por técnico (los pone el maestro en la nube): foto_opcional, crea_ordenes, cotiza
+const puede = k => !!(S.me && S.me[k]);
+const fotoLibre = id => esAdm() || (puede('foto_opcional') && !((S.trab.find(t=>t.id===id)||{}).foto_obligatoria));
+const espsMias = () => Object.entries(CAT).filter(([k])=>esAdm()||misEsps().includes(k)).map(([,v])=>v);
 // Cada técnico ve solo las órdenes de su especialidad (además de la regla de la nube).
 const ordMia = o => esAdm() || misEsps().includes(sinT(o.especialidad)) || S.trab.some(t=>t.orden_id===o.id&&t.cerrado_por===S.uid);
 function pintarOrdenes(){
-  $('bGen').hidden=!esAdm();
+  $('bGen').hidden=!(esAdm()||puede('crea_ordenes'));
   // 2.65: el administrador ve si una orden abierta dejó fuera pendientes nuevos de su placa
   if(esAdm()&&(!S.pend||Date.now()-S.pendAl>60000)&&!S.pendCargando){ S.pendCargando=true; cargarPend().finally(()=>{ S.pendCargando=false; }); }
   const fuera=o=>esAdm()&&S.pend&&!CERRADAS.includes(o.estado)?S.pend.filter(p=>p.estado==='ABIERTO'&&p.placa===o.placa&&p.especialidad===o.especialidad).length:0;
@@ -861,14 +877,22 @@ function pintarAux(){
   }
   el.innerHTML=h;
 }
-const TIT = {REALIZADO:'Trabajo realizado', PENDIENTE:'Nuevo pendiente', AUXILIO:'Auxilio mecánico', ESTADIA:'Marcar en taller'};
+const TIT = {REALIZADO:'Trabajo realizado', PENDIENTE:'Nuevo pendiente', AUXILIO:'Auxilio mecánico', ESTADIA:'Marcar en taller', COTIZACION:'Nueva cotización'};
+const STOCK='STOCK';   // 2.72: trabajos sin unidad (puertas, piezas de stock)
+const soles = n => 'S/ '+Number(n||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
 function abrirReg(tipo, placa, orden){
-  S.rg={tipo, orden:orden||null, files:[], acomp:false, con:[], crit:5};
+  S.rg={tipo, orden:orden||null, files:[], acomp:false, con:[], crit:5, stock:placa===STOCK};
   const mia=esAdm()?'':(misEsps()[0]||'');
   const catOpts=`<option value="">Elige la especialidad</option>`+Object.entries(CAT).map(([k,v])=>`<option value="${k}"${k===mia?' selected':''}>${v}</option>`).join('');
   const pl=`<div><label class="lb" for="rgPlaca">Placa</label><input type="text" id="rgPlaca" list="dlFlota" autocomplete="off" value="${esc(placa||'')}" ${orden?'readonly':''} required></div>`;
   let b='';
-  if(orden) b+=`<div class="chips"><button type="button" class="chip" data-rgt="REALIZADO" aria-pressed="${tipo==='REALIZADO'}">Ya se hizo</button><button type="button" class="chip" data-rgt="PENDIENTE" aria-pressed="${tipo==='PENDIENTE'}">Queda pendiente</button></div><p class="sub">Orden ${esc(orden)}</p>`;
+  if(tipo==='REALIZADO'&&!orden&&puede('crea_ordenes')) b+=`<div class="chips" id="rgUni"><button type="button" class="chip" data-uni="1" aria-pressed="${!S.rg.stock}">🚛 Unidad</button><button type="button" class="chip" data-uni="0" aria-pressed="${S.rg.stock}">📦 Sin unidad (pieza / stock)</button></div>`;
+  if(tipo==='COTIZACION') b+=`<p class="sub" style="margin:0">Prueba: se revisa el precio y, al aprobarse, se crea la orden. No es obligatorio.</p>`+pl+`
+      <div><label class="lb" for="rgDesc">Qué trabajo hay que hacer</label><textarea id="rgDesc" required placeholder="Por ejemplo: cambiar parachoque posterior"></textarea></div>
+      <div><label class="lb" for="rgPrecio">Precio (S/)</label><input type="number" id="rgPrecio" inputmode="decimal" step="0.01" placeholder="0.00"></div>
+      <div><label class="lb">Fotos (al menos una)</label><div class="foto" id="rgFotos"></div>
+      <div class="fbtns"><label class="btn sm">Tomar foto<input type="file" id="rgCam" accept="image/*" capture="environment" hidden></label><label class="btn sm">Elegir de la galería<input type="file" id="rgFoto" accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple hidden></label></div></div>`;
+  else if(orden) b+=`<div class="chips"><button type="button" class="chip" data-rgt="REALIZADO" aria-pressed="${tipo==='REALIZADO'}">Ya se hizo</button><button type="button" class="chip" data-rgt="PENDIENTE" aria-pressed="${tipo==='PENDIENTE'}">Queda pendiente</button></div><p class="sub">Orden ${esc(orden)}</p>`;
   if(tipo==='ESTADIA') b+=pl+`<div><label class="lb" for="rgDesde">Está en el taller desde</label><input type="date" id="rgDesde" value="${hoyISO()}" max="${hoyISO()}"></div>
       <div><label class="lb" for="rgNota">Nota (opcional)</label><input type="text" id="rgNota" placeholder="Por ejemplo: espera repuesto"></div>`;
   else if(tipo==='AUXILIO') b+=pl+`<div><label class="lb" for="rgLugar">Lugar</label><input type="text" id="rgLugar" placeholder="Por ejemplo: Km 45 Panamericana Sur" required></div>
@@ -876,7 +900,7 @@ function abrirReg(tipo, placa, orden){
       <div class="dos"><div><label class="lb" for="rgFecha">Fecha</label><input type="date" id="rgFecha" value="${hoyISO()}"></div><div><label class="lb" for="rgHora">Hora</label><input type="time" id="rgHora"></div></div>
       <div><label class="lb" for="rgAt">Quién fue</label><input type="text" id="rgAt" list="dlTec" autocomplete="off"></div>
       <div><label class="lb" for="rgEst">Estado</label><select id="rgEst"><option value="EN_CAMINO">En camino</option><option value="ATENDIDO">Atendido</option><option value="REMOLCADO">Remolcado</option></select></div>`;
-  else b+=pl+`<div><label class="lb" for="rgCat">Especialidad</label><select id="rgCat">${catOpts}</select></div>
+  else if(tipo!=='COTIZACION') b+=pl+`<div><label class="lb" for="rgCat">Especialidad</label><select id="rgCat">${catOpts}</select></div>
       <div><label class="lb" for="rgDesc">${tipo==='REALIZADO'?'Qué se hizo':'Qué hay que hacer'}</label><textarea id="rgDesc" required></textarea></div>
       ${tipo==='PENDIENTE'&&!orden?`<div id="rgYa" class="note" hidden style="margin:0"></div>
       <div><label class="lb">Prioridad</label><div class="chips" id="rgCrit">${[3,5,8,10].map(n=>`<button type="button" class="chip" data-rc="${n}" aria-pressed="${n===5}">${n}</button>`).join('')}</div>
@@ -889,7 +913,7 @@ function abrirReg(tipo, placa, orden){
         <div class="chips" id="rgCon" hidden style="flex-wrap:wrap;margin-top:8px"></div></div>`:''}
       <div><label class="lb">Fotos ${tipo==='REALIZADO'&&!esAdm()?'(al menos una)':'(opcional)'}</label><div class="foto" id="rgFotos"></div>
       <div class="fbtns"><label class="btn sm">Tomar foto<input type="file" id="rgCam" accept="image/*" capture="environment" hidden></label><label class="btn sm">Elegir de la galería<input type="file" id="rgFoto" accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple hidden></label></div></div>`;
-  $('rgT').textContent=TIT[tipo]; $('rgBody').innerHTML=b; $('rgErr').textContent=''; $('rgOk').disabled=false; $('rgOk').textContent='Guardar'; $('shReg').hidden=false;
+  $('rgT').textContent=TIT[tipo]; $('rgBody').innerHTML=b; if(S.rg.stock) ponerStock(true); $('rgErr').textContent=''; $('rgOk').disabled=false; $('rgOk').textContent='Guardar'; $('shReg').hidden=false;
   const alElegir=e=>{ S.rg.files=S.rg.files.concat([...e.target.files]).slice(0,MAX_FOTOS); e.target.value=''; pintarFotosReg(); };
   // 2.65: al escribir la placa se ve lo que ya tiene, para no anotarlo dos veces
   if(tipo==='PENDIENTE'&&!orden){ let tYa; const mira=()=>{ clearTimeout(tYa); tYa=setTimeout(mirarYa,350); }; $('rgPlaca').addEventListener('input',mira); if(placa) mirarYa(); }
@@ -906,6 +930,12 @@ async function mirarYa(){
   el.innerHTML=xs.length?`<b>${esc(P)} ya tiene ${xs.length} pendiente(s).</b> Revisa que no esté ya anotado:<br>`+xs.slice(0,12).map(x=>`· ${esc(x.descripcion)} <small>(${esc(x.especialidad||'')}${x.estado==='EN_ORDEN'?', en orden':''})</small>`).join('<br>')
     :`${esc(P)} no tiene pendientes abiertos${esAdm()?'':' de tu especialidad'}.`;
 }
+function ponerStock(si){
+  S.rg.stock=si; document.querySelectorAll('#rgUni [data-uni]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.uni==='0')===si)));
+  const pl=$('rgPlaca'); if(!pl) return;
+  pl.value=si?STOCK:(pl.value===STOCK?'':pl.value); pl.readOnly=si; pl.closest('div').hidden=si;
+  const d=$('rgDesc'); if(d) d.placeholder=si?'Qué se hizo y en qué pieza. Por ejemplo: pintura de 2 puertas de stock':'';
+}
 function pintarFotosReg(){
   const el=$('rgFotos'); if(!el) return;
   el.innerHTML=S.rg.files.map((f,i)=>`<span class="ft"><img src="${URL.createObjectURL(f)}" alt="Foto ${i+1}"><button type="button" data-qr="${i}" aria-label="Quitar foto">×</button></span>`).join('');
@@ -913,6 +943,7 @@ function pintarFotosReg(){
 $('rgBody').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||!S.rg) return;
   if(b.dataset.qr!==undefined){ S.rg.files.splice(+b.dataset.qr,1); pintarFotosReg(); return; }
+  if(b.dataset.uni!==undefined){ ponerStock(b.dataset.uni==='0'); return; }
   if(b.dataset.rc){ S.rg.crit=+b.dataset.rc; document.querySelectorAll('#rgCrit [data-rc]').forEach(x=>x.setAttribute('aria-pressed',x===b)); return; }
   if(b.dataset.solo!==undefined){ S.rg.acomp=b.dataset.solo==='0'; if(!S.rg.acomp) S.rg.con=[]; }
   else if(b.dataset.con){ const n=b.dataset.con, i=S.rg.con.indexOf(n); i<0?S.rg.con.push(n):S.rg.con.splice(i,1); }
@@ -925,10 +956,25 @@ $('fReg').onsubmit = async e => {
   const v=id=>($(id)&&$(id).value||'').trim();
   const placa=sinT(v('rgPlaca')).replace(/\s+/g,'');
   if(!placa) return err.textContent='Escribe la placa.';
-  if(Object.keys(S.flota).length && !(placa in S.flota)) return err.textContent='Esa placa no está en la flota. Revísala.';
+  if(placa!==STOCK && Object.keys(S.flota).length && !(placa in S.flota)) return err.textContent='Esa placa no está en la flota. Revísala.';
   const ub={T:'TRACTO',C:'CARRETA'}[S.flota[placa]]||'';
   let q;
   if(t==='ESTADIA') q=sb.from('estadias').upsert({placa, desde:v('rgDesde')||hoyISO(), nota:v('rgNota'), activo:true});
+  else if(t==='COTIZACION'){
+    const desc=v('rgDesc'), precio=parseFloat(String(v('rgPrecio')).replace(',','.'));
+    if(!desc) return err.textContent='Escribe qué trabajo hay que hacer.';
+    if(!(precio>0)) return err.textContent=ERRORES.FALTA_PRECIO;
+    if(!S.rg.files.length) return err.textContent='Agrega al menos una foto.';
+    if(!navigator.onLine) return err.textContent='Para enviar la cotización hace falta señal.';
+    $('rgOk').disabled=true;
+    let fotos;
+    try{
+      const blobs=await comprimirTodas(S.rg.files, $('rgOk')), base=`cotizaciones/${S.uid}/${Date.now()}`;
+      fotos=blobs.map((_,i)=>`${base}_${i+1}.jpg`); $('rgOk').textContent='Subiendo fotos…';
+      for(const [i,b] of blobs.entries()) await subirFoto(fotos[i], b);
+    }catch(e2){ $('rgOk').disabled=false; $('rgOk').textContent='Guardar'; return err.textContent=esRed(e2)?'Sin señal: inténtalo de nuevo.':(ERRORES[codigoDe(e2)]||'No se pudo subir la foto.'); }
+    q=sb.rpc('crear_cotizacion',{p_placa:placa, p_unidad:ub||null, p_descripcion:desc, p_precio:precio, p_fotos:fotos});
+  }
   else {
     const desc=v('rgDesc'); if(!desc) return err.textContent='Escribe la descripción.';
     if(t==='AUXILIO'&&!v('rgLugar')) return err.textContent='Escribe el lugar.';
@@ -964,13 +1010,74 @@ $('fReg').onsubmit = async e => {
   $('rgOk').disabled=true; $('rgOk').textContent='Guardando…';
   const { error } = await q;
   $('rgOk').disabled=false; $('rgOk').textContent='Guardar';
+  if(error&&t==='COTIZACION') return err.textContent = esRed(error)?'Sin señal: inténtalo de nuevo.':(ERRORES[codigoDe(error)]||'No se pudo enviar: '+error.message);
   if(error) return err.textContent = esRed(error) ? 'Sin señal: inténtalo de nuevo.' : /permission|row-level/i.test(error.message) ? (t==='AUXILIO'||t==='ESTADIA'?'Solo el administrador puede anotar esto.':'No se pudo: un trabajo hecho necesita al menos una foto.') : 'No se pudo guardar: '+error.message;
   $('shReg').hidden=true;
   const nube=t==='PENDIENTE'&&!S.rg.orden&&!S.rg.viejo;
-  toast(t==='ESTADIA'?`${placa} marcada en el taller.`:t==='AUXILIO'?'Auxilio registrado.':nube?`Pendiente de ${placa} guardado. Ya se puede meter en una orden.`:'Anotado. Pasa a la base en la próxima vuelta de la PC.');
+  toast(t==='COTIZACION'?'Cotización enviada. Te avisamos cuando la revisen.':t==='ESTADIA'?`${placa} marcada en el taller.`:t==='AUXILIO'?'Auxilio registrado.':nube?`Pendiente de ${placa} guardado. Ya se puede meter en una orden.`:'Anotado. Pasa a la base en la próxima vuelta de la PC.');
   if(nube){ S.pendAl=0; if(S.tab==='pend') cargarPend(); }
   cargar();
 };
+// ---------- 2.72 · Cotizaciones (prueba): técnico registra con fotos y precio → un administrador aprueba o pide ajuste → nace la orden ----------
+const COT_E={EN_REVISION:['⏳ En revisión','e-PENDIENTE'],AJUSTE:['✏️ Piden ajuste','e-NO_SE_PUDO'],APROBADA:['✅ Aprobada · orden creada','e-HECHO'],RECHAZADA:['✖ Rechazada','e-ANULADO']};
+function pintarCot(){
+  const el=$('pCot'), adm=esAdm(), f=S.cotForm||{};
+  const orden={EN_REVISION:0,AJUSTE:1,APROBADA:2,RECHAZADA:3};
+  const xs=[...(S.cot||[])].sort((a,b)=>(orden[a.estado]-orden[b.estado])||String(b.creado_en).localeCompare(String(a.creado_en)));
+  let h=`<div class="note" style="margin-top:0">${adm?'<b>Cotizaciones (prueba).</b> Revisa el precio: al <b>aprobar</b> se crea la orden para el técnico; si no te convence, <b>pide ajuste</b>.'
+    :'<b>Cotizaciones (prueba, no es obligatorio).</b> Registra lo que hay que hacer con fotos y tu precio. Al aprobarse se crea la orden; la cierras con foto del trabajo terminado.'}</div>`;
+  if(puede('cotiza')||adm) h+=`<button class="btn primary" data-rg="COTIZACION" style="width:100%;margin-bottom:10px">+ Nueva cotización</button>`;
+  if(!xs.length) h+=`<div class="empty"><b>Sin cotizaciones</b>${adm?'Cuando un técnico registre una, aparece aquí para revisarla.':'Usa «+ Nueva cotización» para enviar la primera.'}</div>`;
+  else h+=`<div class="list">`+xs.map(c=>{
+    const [et,ec]=COT_E[c.estado]||[c.estado,''], mia=c.creado_por===S.uid, abierto=f.id===c.id;
+    const fotos=(c.fotos||[]).map(p=>S.urls[p]?`<a href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img src="${esc(S.urls[p])}" alt="Foto de la cotización"></a>`:'').join('');
+    const ult=(c.pasos||[]).slice(-1)[0]||{};
+    let acc='';
+    if(adm&&c.estado==='EN_REVISION'&&!abierto) acc=`<div class="chips" style="flex-wrap:wrap"><button class="btn primary sm" data-ca="APROBAR" data-cid="${esc(c.id)}">✅ Aprobar y crear orden</button>
+        <button class="btn sm" data-ca="AJUSTE" data-cid="${esc(c.id)}">✏️ Pedir ajuste</button><button class="btn sm" data-ca="RECHAZAR" data-cid="${esc(c.id)}">✖ Rechazar</button></div>`;
+    if(mia&&c.estado==='AJUSTE'&&!abierto) acc=`<button class="btn primary sm" data-ca="CORREGIR" data-cid="${esc(c.id)}">Corregir precio</button>`;
+    if(abierto) acc=`<div class="frm" style="gap:8px">
+        ${f.acc!=='RECHAZAR'?`<div><label class="lb" for="cfPrecio">${f.acc==='CORREGIR'?'Nuevo precio (S/)':'Precio que sugieres (S/, opcional)'}</label><input type="number" id="cfPrecio" inputmode="decimal" step="0.01" value="${f.acc==='CORREGIR'&&c.precio_sugerido?esc(c.precio_sugerido):''}"></div>`:''}
+        <div><label class="lb" for="cfNota">${f.acc==='CORREGIR'?'Comentario (opcional)':f.acc==='RECHAZAR'?'Por qué se rechaza':'Qué hay que ajustar'}</label><input type="text" id="cfNota" maxlength="300"></div>
+        <div class="err" id="cfErr" role="alert"></div>
+        <div class="chips"><button class="btn sm" data-ca="CANCELAR">Cancelar</button><button class="btn primary sm" data-ca="ENVIAR" data-cid="${esc(c.id)}">Enviar</button></div></div>`;
+    if(c.estado==='APROBADA'&&c.orden_id) acc+=`<button class="btn sm" data-co="${esc(c.orden_id)}">Ver la orden ${esc(c.orden_id)} →</button>`;
+    return `<article class="orden${c.estado==='EN_REVISION'&&adm||c.estado==='AJUSTE'&&mia?' mia':''}"><div class="item" style="border-top:0">
+      <span class="plate" style="align-self:start">${esc(c.placa)}</span><div class="ib">
+      <span class="desc">${esc(c.descripcion)}</span>
+      <span class="meta"><span class="pill ${ec}">${et}</span><b style="font-size:16px">${soles(c.precio)}</b>${c.precio_sugerido&&c.estado==='AJUSTE'?`<span>Sugerido: ${soles(c.precio_sugerido)}</span>`:''}</span>
+      ${c.nota?`<span class="meta"><span>💬 ${esc(c.revisado_nombre||'')}: ${esc(c.nota)}</span></span>`:''}
+      <span class="meta"><span>${esc(c.creado_nombre||'')} · ${esc(fmt(c.creado_en))}</span>${ult.que&&(c.pasos||[]).length>1?`<span>Último: ${esc(ult.que)} (${esc(ult.por||'')})</span>`:''}</span>
+      ${fotos?`<div class="foto">${fotos}</div>`:''}${acc}
+    </div></div></article>`; }).join('')+`</div>`;
+  el.innerHTML=h;
+}
+$('pCot').addEventListener('click', async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.co){ S.open.add(b.dataset.co); irA('ord'); return; }
+  const a=b.dataset.ca; if(!a) return;
+  if(a==='CANCELAR'){ S.cotForm=null; pintarCot(); return; }
+  if(a==='AJUSTE'||a==='RECHAZAR'||a==='CORREGIR'){ S.cotForm={id:b.dataset.cid, acc:a}; pintarCot(); const n=$('cfPrecio')||$('cfNota'); if(n) n.focus(); return; }
+  let rpc, args, ok;
+  if(a==='APROBAR'){
+    const c=(S.cot||[]).find(x=>x.id===b.dataset.cid); if(!c) return;
+    if(!confirm(`¿Aprobar ${soles(c.precio)} para ${c.placa}? Se crea la orden para ${c.creado_nombre||'el técnico'}.`)) return;
+    rpc='revisar_cotizacion'; args={p_id:c.id, p_accion:'APROBAR'}; ok='Aprobada: la orden ya está creada.';
+  } else if(a==='ENVIAR'){
+    const f=S.cotForm||{}, nota=($('cfNota')&&$('cfNota').value||'').trim(), pr=parseFloat(String($('cfPrecio')&&$('cfPrecio').value||'').replace(',','.'));
+    if(f.acc==='CORREGIR'){ if(!(pr>0)) return $('cfErr').textContent=ERRORES.FALTA_PRECIO;
+      rpc='corregir_cotizacion'; args={p_id:f.id, p_precio:pr, p_nota:nota}; ok='Precio corregido: vuelve a revisión.'; }
+    else if(f.acc==='AJUSTE'){ if(!nota&&!(pr>0)) return $('cfErr').textContent='Escribe qué hay que ajustar o el precio que sugieres.';
+      rpc='revisar_cotizacion'; args={p_id:f.id, p_accion:'AJUSTE', p_nota:nota, p_precio_sugerido:pr>0?pr:null}; ok='Se pidió el ajuste.'; }
+    else { if(!nota) return $('cfErr').textContent='Escribe por qué se rechaza.';
+      rpc='revisar_cotizacion'; args={p_id:f.id, p_accion:'RECHAZAR', p_nota:nota}; ok='Cotización rechazada.'; }
+  } else return;
+  b.disabled=true;
+  const { data, error } = await sb.rpc(rpc,args);
+  b.disabled=false;
+  if(error){ const m=esRed(error)?'Sin señal: inténtalo de nuevo.':(ERRORES[codigoDe(error)]||'No se pudo: '+error.message); if($('cfErr')) $('cfErr').textContent=m; else toast(m); return; }
+  S.cotForm=null; toast(ok+(data&&data.orden?` (${data.orden})`:'')); await cargar();
+});
 async function cambiarAux(id, estado){
   const { error } = await sb.from('registros').update({estado}).eq('id',id);
   if(error) return toast('No se pudo cambiar: '+(esRed(error)?'sin señal':error.message));
@@ -1148,7 +1255,7 @@ $('fTal').onsubmit = async e => {
   }
   const placa=sinT($('tlPlaca').value).replace(/\s+/g,'');
   if(!placa) return err.textContent='Escribe la placa.';
-  if(Object.keys(S.flota).length && !(placa in S.flota)) return err.textContent='Esa placa no está en la flota. Revísala.';
+  if(placa!==STOCK && Object.keys(S.flota).length && !(placa in S.flota)) return err.textContent='Esa placa no está en la flota. Revísala.';
   if((S.adentro||S.est).some(x=>x.placa===placa)) return err.textContent=`${placa} ya está en el taller.`;
   if(t>Date.now()+5*60000) return err.textContent=ERR_TAL.HORA_FUTURA;
   const nota=($('tlNota').value||'').trim(), mot=S.tl.motivos.join(SEP);
@@ -1223,7 +1330,7 @@ function cerrarHoja(){ $('sheet').hidden=true; S.sheet=null; }
 function req(){ const r=S.sheet&&S.sheet.res; $('shErr').textContent=''; $('motBox').hidden=r!=='ANULADO';
   $('finBox').hidden=r!=='HECHO';
   $('comReq').textContent=(r==='NO_SE_PUDO'||(r==='ANULADO'&&$('shMot').value==='Otro'))?'(obligatorio)':'(opcional)';
-  $('fotoReq').textContent=r==='HECHO'?(esAdm()?'(opcional para el administrador; sin foto, escribe qué se hizo)':'(al menos una; puedes poner varias)'):'(opcional; puedes poner varias)';
+  $('fotoReq').textContent=r==='HECHO'?(esAdm()?'(opcional para el administrador; sin foto, escribe qué se hizo)':fotoLibre(S.sheet&&S.sheet.id)?'(opcional; puedes poner varias)':'(al menos una; puedes poner varias)'):'(opcional; puedes poner varias)';
   if(r==='HECHO'&&esAdm()) $('comReq').textContent='(obligatorio si no hay foto)'; }
 $('shMot').onchange=req; $('shNo').onclick=cerrarHoja; $('shBg').onclick=cerrarHoja;
 // 2.57: fecha en que se terminó (por defecto hoy) y si lo hizo solo (por defecto) o acompañado.
@@ -1311,7 +1418,7 @@ $('shOk').onclick = async () => {
   if(!sh.res) return err.textContent='Elige Hecho, No se pudo o Anular.';
   if(sh.res==='ANULADO'&&!mot) return err.textContent=ERRORES.FALTA_MOTIVO;
   if((sh.res==='NO_SE_PUDO'||mot==='Otro')&&!com) return err.textContent=ERRORES.FALTA_COMENTARIO;
-  if(sh.res==='HECHO'&&!sh.file&&!esAdm()) return err.textContent=ERRORES.FALTA_FOTO;
+  if(sh.res==='HECHO'&&!sh.file&&!fotoLibre(sh.id)) return err.textContent=ERRORES.FALTA_FOTO;
   if(sh.res==='HECHO'&&!sh.file&&esAdm()&&!com) return err.textContent='Sin foto, escribe qué se hizo.';
   const fecha=$('shFecha').value||hoyISO();
   if(sh.res==='HECHO'&&(fecha>hoyISO()||fecha<$('shFecha').min)) return err.textContent='La fecha no puede ser futura ni de hace más de 60 días.';
@@ -1409,8 +1516,9 @@ async function buscarGen(){
   if(r.error){ $('gErr').textContent='No se pudieron traer los pendientes. Revisa la señal.'; return; }
   if(S.gen.placa!==P) return;
   S.gen.pend=(r.data||[]).sort((a,b)=>String(a.primer_reporte).localeCompare(String(b.primer_reporte)));
-  const esps=[...new Set(S.gen.pend.map(x=>x.especialidad))];
+  const esps=[...new Set(S.gen.pend.map(x=>x.especialidad))].filter(e=>esAdm()||espsMias().includes(e));
   if(!esps.includes(S.gen.esp)) S.gen.esp=esps[0]||'';
+  if(!esAdm()&&!espsMias().includes(S.gen.esp)) S.gen.esp=espsMias()[0]||'';
   $('gCond').value=S.cond&&S.cond[P]||'';
   const cf=S.condF&&S.condF[P]; $('gCondDe').textContent=$('gCond').value?(cf?`Del último checklist (${ddmm(cf)}). Lo puedes cambiar.`:'Titular de la unidad. Lo puedes cambiar.'):'Sin conductor registrado: escríbelo si lo sabes.';
   pintarGen(true);
@@ -1424,7 +1532,7 @@ function pintarGen(nuevaEsp){
   $('gAbiertas').hidden=!ab.length; $('gAbiertas').textContent=ab.length?`Ya tiene abierta(s): ${ab.map(o=>o.id+' ('+o.especialidad+')').join(', ')}.`:'';
   if(!P){ $('gOk').disabled=true; return; }
   const cnt={}; g.pend.forEach(x=>cnt[x.especialidad]=(cnt[x.especialidad]||0)+1);
-  const todas=[...new Set([...Object.keys(cnt),...Object.values(CAT)])];
+  const todas=[...new Set([...Object.keys(cnt),...Object.values(CAT)])].filter(e=>esAdm()||espsMias().includes(e));
   $('gEsp').innerHTML=todas.map(e=>`<button type="button" class="chip" data-ge="${esc(e)}" aria-pressed="${g.esp===e}">${esc(e)}${cnt[e]?' · '+cnt[e]:''}</button>`).join('');
   const lista=g.pend.filter(x=>x.especialidad===g.esp);
   if(nuevaEsp) g.marcados=new Set(lista.map(x=>x.id));
@@ -1438,7 +1546,7 @@ function pintarGen(nuevaEsp){
   $('gOper').textContent=operarioDe(g.esp)||'Por definir (esta especialidad no tiene responsable en el Generador)';
   $('gOk').disabled=!g.esp;
   // 2.64.1: la placa ya tiene una orden abierta de esta especialidad -> se imprime TODO junto (simbólica)
-  const ab1=g.esp&&S.ord.find(o=>o.placa===P&&!CERRADAS.includes(o.estado)&&o.especialidad===g.esp);
+  const ab1=esAdm()&&g.esp&&S.ord.find(o=>o.placa===P&&!CERRADAS.includes(o.estado)&&o.especialidad===g.esp);
   $('gCompBox').hidden=!ab1;
   if(ab1){ const n=trDe(ab1.id).filter(t=>t.estado==='PENDIENTE').length;
     $('gCompTxt').innerHTML=`<b>${esc(ab1.id)}</b> sigue abierta con ${n} trabajo(s) por hacer. <b>«Meter en la orden»</b> le suma lo marcado y lo escrito aquí: queda todo en esa misma orden, para cerrarlo en ella. «Imprimir orden completa» solo saca el papel (simbólica).`;
