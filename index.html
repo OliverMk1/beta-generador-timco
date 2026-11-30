@@ -105,8 +105,8 @@ h2.sec{font-family:var(--f-display);font-size:19px;margin:18px 0 8px;letter-spac
 .per.yo{background:var(--warn-bg)}
 .buscar{margin-top:12px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav.tabs .wrap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding-block:6px}
-nav.tabs button{appearance:none;border:0;background:none;color:var(--muted);font:600 11px/1.15 var(--f-body);overflow-wrap:anywhere;display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:8px;cursor:pointer;position:relative}
+nav.tabs .wrap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(54px,1fr);gap:2px;padding-block:6px;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{appearance:none;border:0;background:none;color:var(--muted);font:600 10.5px/1.15 var(--f-body);display:grid;justify-items:center;gap:2px;padding:6px 2px;border-radius:8px;cursor:pointer;position:relative}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current="page"]{color:var(--steel);background:var(--surface-2)}
 nav.tabs .badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(--accent);color:var(--accent-ink);font:700 10px var(--f-mono);border-radius:999px;padding:1px 5px}
@@ -525,7 +525,7 @@ async function cargar(){
 }
 async function firmarFotos(){
   const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])])
-    .concat((S.cot||[]).flatMap(c=>c.fotos||[])).filter(p=>p&&!S.urls[p]))];
+    .concat((S.cot||[]).flatMap(c=>c.fotos||[])).concat(S.reg.filter(r=>r.tipo==='REALIZADO').flatMap(r=>r.fotos||[])).filter(p=>p&&!S.urls[p]))];
   if(!faltan.length) return;
   try{ const { data } = await sb.storage.from('evidencias').createSignedUrls(faltan, 3600);
     (data||[]).forEach(d=>{ if(d.signedUrl) S.urls[d.path]=d.signedUrl; }); }catch(_){}
@@ -810,26 +810,45 @@ function pintarAceite(){
 }
 
 // ---------- Mis trabajos ----------
+let tBH; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bHist'){ clearTimeout(tBH); const v=e.target.value; tBH=setTimeout(()=>{ S.bHist=v; pintarHist(); const i=$('bHist'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } },300); } });
 function pintarHist(){
   const el=$('pHist'), adm=!!(S.me&&S.me.es_admin);
   const enCola=new Map(S.cola.map(c=>[c.id,c]));
-  let ts=S.trab.filter(t=>t.estado!=='PENDIENTE'&&t.estado!=='NO_TRABAJADO'&&t.cerrado_por&&((adm&&S.histTodos)||t.cerrado_por===S.uid));
+  const todos=adm&&S.histTodos, tecF=todos?(S.histTec||'TODOS'):'TODOS', bH=sinT(S.bHist||'');
+  let ts=S.trab.filter(t=>t.estado!=='PENDIENTE'&&t.estado!=='NO_TRABAJADO'&&t.cerrado_por&&(todos||t.cerrado_por===S.uid));
+  // 2.73: el administrador ve lo de cada técnico (cierres y trabajos anotados por su cuenta), con sus fotos
+  let anot=todos?S.reg.filter(r=>r.tipo==='REALIZADO'&&r.creado_por):[];
+  const cuenta={}; if(todos){ ts.forEach(t=>cuenta[t.cerrado_por]=(cuenta[t.cerrado_por]||0)+1); anot.forEach(r=>cuenta[r.creado_por]=(cuenta[r.creado_por]||0)+1); }
+  if(tecF!=='TODOS'){ ts=ts.filter(t=>t.cerrado_por===tecF); anot=anot.filter(r=>r.creado_por===tecF); }
+  if(bH){ const pl=t=>(S.ord.find(x=>x.id===t.orden_id)||{}).placa||'';
+    ts=ts.filter(t=>sinT(pl(t)).includes(bH)||sinT(t.descripcion).includes(bH)||sinT(t.orden_id).includes(bH));
+    anot=anot.filter(r=>sinT(r.placa).includes(bH)||sinT(r.descripcion).includes(bH)); }
   const colaMia=S.trab.filter(t=>enCola.has(t.id));
   ts.sort((a,b)=>String(b.cerrado_en).localeCompare(String(a.cerrado_en)));
   const hechos=ts.filter(t=>t.estado==='HECHO').length;
   let h=`<h2 class="sec">${adm&&S.histTodos?'Trabajos de todos':'Mis trabajos'}</h2><p class="sub">${ts.length} cierres · ${hechos} hechos. Las fotos de órdenes ya cerradas quedan guardadas en la PC del taller.</p>`;
   if(adm) h+=`<div class="bar2"><div class="chips"><button class="chip" data-hist="0" aria-pressed="${!S.histTodos}">Los míos</button><button class="chip" data-hist="1" aria-pressed="${S.histTodos}">De todos</button></div></div>`;
+  if(todos){
+    const tecs=Object.entries(cuenta).map(([id,n])=>[id,S.tec[id]||'Técnico',n]).sort((a,b)=>a[1].localeCompare(b[1]));
+    h+=`<div class="chips" id="hTec" style="flex-wrap:wrap;margin-top:8px"><button class="chip" data-htec="TODOS" aria-pressed="${tecF==='TODOS'}">Todos</button>`
+      +tecs.map(([id,n,c])=>`<button class="chip" data-htec="${esc(id)}" aria-pressed="${tecF===id}">${esc(n)} · ${c}</button>`).join('')+`</div>
+      <input type="search" class="buscar" id="bHist" placeholder="Buscar placa, orden o trabajo" aria-label="Buscar placa, orden o trabajo" value="${esc(S.bHist||'')}" style="margin-top:8px">`;
+    if(anot.length) h+=`<h2 class="sec">Trabajos anotados por su cuenta (${anot.length})</h2><div class="orden">`+anot.slice(0,80).map(r=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(r.placa==='STOCK'?'📦 STOCK':r.placa)}</span><div class="ib">
+      <span class="desc">${esc(r.descripcion)}</span><span class="meta"><span class="pill e-HECHO">Hecho</span><span>${esc(dia(r.fecha))}</span><span>${esc(S.tec[r.creado_por]||r.atendio||'')}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}${r.orden_id?`<span>${esc(r.orden_id)}</span>`:''}</span>
+      ${miniaturas({foto_path:null,fotos:r.fotos||[]})}</div></div>`).join('')+`</div>`;
+    h+=`<h2 class="sec">Cierres de órdenes (${ts.length})</h2>`;
+  }
   // 2.57: el técnico también anota trabajos adicionales (hechos, con foto) y pendientes nuevos.
   if(S.reg_ok){
-    h+=`<div class="adm"><button class="btn primary" data-rg="REALIZADO">+ Trabajo adicional hecho</button><button class="btn primary" data-rg="PENDIENTE">+ Nuevo pendiente</button></div>`;
-    const mios=S.reg.filter(r=>r.tipo!=='AUXILIO'&&r.creado_por===S.uid);
+    if(!todos) h+=`<div class="adm"><button class="btn primary" data-rg="REALIZADO">+ Trabajo adicional hecho</button><button class="btn primary" data-rg="PENDIENTE">+ Nuevo pendiente</button></div>`;
+    const mios=todos?[]:S.reg.filter(r=>r.tipo!=='AUXILIO'&&r.creado_por===S.uid);
     if(mios.length) h+=`<h2 class="sec">Lo que anoté (${mios.length})</h2><div class="orden">`+mios.slice(0,40).map(r=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(r.placa)}</span><div class="ib">
       <span class="desc">${esc(r.descripcion)}</span><span class="meta"><span class="pill ${r.tipo==='REALIZADO'?'e-HECHO':'e-PENDIENTE'}">${r.tipo==='REALIZADO'?'Hecho':'Pendiente nuevo'}</span>
       <span>${esc(dia(r.fecha))}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}${r.orden_id?`<span>${esc(r.orden_id)}</span>`:''}${(r.fotos||[]).length?`<span>${r.fotos.length} foto(s)</span>`:''}
       <span>${r.aplicado_en?'Ya está en la base':'Pasa a la base en la próxima vuelta'}</span></span></div></div>`).join('')+`</div>`;
   }
   if(colaMia.length) h+=`<h2 class="sec">Por enviar (${colaMia.length})</h2><div class="list"><div class="orden">`+colaMia.map(t=>item(t,enCola.get(t.id))).join('')+`</div></div>`;
-  if(!ts.length){ el.innerHTML=h+`<div class="empty"><b>Todavía no hay cierres</b>Lo que cierres desde aquí queda en tu historial.</div>`; return; }
+  if(!ts.length){ el.innerHTML=h+`<div class="empty"><b>${todos?'Sin cierres con ese filtro':'Todavía no hay cierres'}</b>${todos?'':'Lo que cierres desde aquí queda en tu historial.'}</div>`; return; }
   let ult='', html='';
   for(const t of ts.slice(0,300)){
     const d=String(t.cerrado_en||'').slice(0,10);
@@ -1291,6 +1310,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.esp){ S.esp=b.dataset.esp; pintarOrdenes(); }
   else if(b.dataset.sem!==undefined && b.classList.contains('chip')){ S.semAce=b.dataset.sem; pintarAceite(); }
   else if(b.dataset.hist!==undefined){ S.histTodos=b.dataset.hist==='1'; pintarHist(); }
+  else if(b.dataset.htec!==undefined){ S.histTec=b.dataset.htec; pintarHist(); }
   else if(b.id==='verCerr'){ S.verCerradas=!S.verCerradas; pintarOrdenes(); }
   else if(b.dataset.c) abrir(b.dataset.c);
   else if(b.dataset.oc) abrirOrden(b.dataset.oc, b.dataset.ov);
