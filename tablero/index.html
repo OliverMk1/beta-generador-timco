@@ -208,8 +208,10 @@ const dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padSt
 function serieDiaria(D){
   // por dia: unidades en taller (n) y si es medido; manda lo medido
   const E=D.evolucion, R=D.real, act=(E&&E.act)||(D.flota&&D.flota.activas)||0, dias={};
-  if(E&&E.desde&&E.n) E.n.forEach((v,i)=>{ dias[iso(masDias(deIso(E.desde),i))]={n:+v||0,m:false}; });
-  if(R&&R.desde&&R.n) R.n.forEach((v,i)=>{ dias[iso(masDias(deIso(R.desde),i))]={n:+v||0,m:true}; });
+  // 2.75.1: la flota de cada dia (E.a): crece con las compras y baja con las ventas
+  if(E&&E.desde&&E.n) E.n.forEach((v,i)=>{ dias[iso(masDias(deIso(E.desde),i))]={n:+v||0,a:(E.a&&+E.a[i])||act,m:false}; });
+  const hoyAct=(D.flota&&D.flota.activas)||act;
+  if(R&&R.desde&&R.n) R.n.forEach((v,i)=>{ dias[iso(masDias(deIso(R.desde),i))]={n:+v||0,a:hoyAct,m:true}; });
   return {act, dias};
 }
 function agrupar(S,g){
@@ -219,8 +221,8 @@ function agrupar(S,g){
     else if(g==='q'){ const p=d.getDate()<=15; ini=new Date(d.getFullYear(),d.getMonth(),p?1:16); fin=p?new Date(d.getFullYear(),d.getMonth(),15):new Date(d.getFullYear(),d.getMonth()+1,0);
       et=(p?'1':'2')+'ª '+MES[d.getMonth()]; }
     else { ini=new Date(d.getFullYear(),d.getMonth(),1); fin=new Date(d.getFullYear(),d.getMonth()+1,0); et=MES[d.getMonth()]+' '+String(d.getFullYear()).slice(2); }
-    const c=iso(ini), G=grupos.get(c)||{ini,fin,et,s:0,k:0,m:0}; G.s+=x.n; G.k++; if(x.m) G.m++; grupos.set(c,G); }
-  return [...grupos.values()].sort((a,b)=>a.ini-b.ini).map(G=>({...G, u:G.s/G.k, pct:S.act?100*(1-G.s/G.k/S.act):null,
+    if(!x.a) continue; const c=iso(ini), G=grupos.get(c)||{ini,fin,et,s:0,a:0,k:0,m:0}; G.s+=x.n; G.a+=x.a; G.k++; if(x.m) G.m++; grupos.set(c,G); }
+  return [...grupos.values()].sort((a,b)=>a.ini-b.ini).map(G=>({...G, u:G.s/G.k, flota:G.a/G.k, pct:G.a?100*(1-G.s/G.a):null,
     medido:G.m*2>=G.k, curso:G.fin>=hoy}));
 }
 function pintarEvo(D){
@@ -236,7 +238,8 @@ function pintarEvo(D){
   const mejor=base.reduce((a,b)=>b.pct>a.pct?b:a), peor=base.reduce((a,b)=>b.pct<a.pct?b:a), ult=P[P.length-1], ant=P.length>1?P[P.length-2]:null;
   const f1=v=>v.toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1});
   const rd=D.real&&D.real.desde&&D.real.n&&D.real.n.length?deIso(D.real.desde):null;
-  $('evoSub').textContent=`Promedio por ${nom} · ${S.act} unidades activas`+(rd?` · medido desde el ${dm(rd)}; antes, estimado con órdenes y trabajos terminados`:' · estimado con órdenes y trabajos terminados');
+  const fl0=Math.round(P[0].flota), fl1=Math.round(P[P.length-1].flota);
+  $('evoSub').textContent=`Promedio por ${nom} · flota de ${fl0===fl1?fl1:fl0+' a '+fl1} unidades`+(rd?` · medido desde el ${dm(rd)}; antes, estimado con órdenes y trabajos terminados`:' · estimado con órdenes y trabajos terminados');
   $('evoRes').innerHTML=`<span><b>${f1(prom)} %</b>promedio de ${base.length} ${base.length>1?noms:nom}</span>
     <span><b>${f1(ult.pct)} %</b>${(ult.curso?{s:'esta semana',q:'esta quincena',m:'este mes'}:{s:'la última semana',q:'la última quincena',m:'el último mes'})[ST.g]+(ult.curso?' (en curso)':'')}${ant?` <span style="color:${ult.pct>=ant.pct?'var(--ok)':'var(--crit)'}">${ult.pct>=ant.pct?'▲':'▼'} ${f1(Math.abs(ult.pct-ant.pct))}</span>`:''}</span>
     <span><b>${f1(mejor.pct)} %</b>la mejor (${esc(mejor.et)})</span><span><b>${f1(peor.pct)} %</b>la más baja (${esc(peor.et)})</span>`;
@@ -256,7 +259,7 @@ function pintarEvo(D){
     g+=`<line x1="${pts[i-1][0]}" y1="${pts[i-1][1]}" x2="${pts[i][0]}" y2="${pts[i][1]}" style="stroke:var(--steel);stroke-width:${angosto?3:3}${m?'':';stroke-dasharray:7 5'}"/>`; }
   const ultima=P.length-1, mostrar=i=>i===ultima||(i%cada===0&&ultima-i>=Math.max(1,cada*.6));
   P.forEach((p,i)=>{ const [cx,cy]=pts[i], r=angosto?6.5:5.5, col=p.pct>=95?'var(--ok)':p.pct>=90?'var(--warn)':'var(--crit)';
-    const tip=`${p.et}${p.curso?' (en curso)':''}: ${f1(p.pct)} % · ${p.medido?'medido':'estimado'} · ${f1(p.u)} unidades en taller en promedio (${dm(p.ini)} al ${dm(p.fin)})`;
+    const tip=`${p.et}${p.curso?' (en curso)':''}: ${f1(p.pct)} % · ${p.medido?'medido':'estimado'} · ${f1(p.u)} de ${Math.round(p.flota)} unidades en taller en promedio (${dm(p.ini)} al ${dm(p.fin)})`;
     g+=`<g><title>${esc(tip)}</title><circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${p.medido?col:'var(--card)'};stroke:${col};stroke-width:${angosto?3:2.5}"/>`+
       ((P.length<=14||mostrar(i))?`<text x="${cx}" y="${cy-(angosto?13:10)}" text-anchor="middle" style="fill:var(--fg);font-weight:700;font-size:${fs}px">${f1(p.pct)}</text>`:'')+
       (mostrar(i)?`<text x="${cx}" y="${H-10}" text-anchor="middle" style="fill:var(--muted);font-size:${fs}px">${esc(p.et)}${p.curso?'*':''}</text>`:'')+`</g>`; });
