@@ -121,6 +121,7 @@ nav.tabs .badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(
 .tal-acc{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .tal-sale{font-size:17px;padding:13px 16px;border-radius:12px;background:var(--ok);border-color:var(--ok);color:#fff}
 .tal-edit{font-size:14px;padding:8px 12px;border-radius:10px}
+.tal-reg{font-size:13px;padding:6px 10px;border-radius:10px;white-space:nowrap}
 .tal-disp{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;border-radius:16px;padding:16px 18px;margin-top:6px;background:var(--ok-bg);color:var(--ok)}
 .tal-disp.d-warn{background:var(--warn-bg);color:var(--warn)}.tal-disp.d-crit{background:var(--crit-bg);color:var(--crit)}
 .tal-disp small{display:block;font-size:13px;font-weight:600;color:var(--fg);opacity:.8}
@@ -1171,8 +1172,12 @@ function pintarTaller(){
   }
   if(S.mov===null) h+=`<p class="sub" style="margin-top:14px">Falta activar el historial (paso 13 en la nube). Mientras tanto se ve solo quién está adentro.</p>`;
   const sal=mov.filter(m=>m.salio_en && new Date(m.salio_en)<=ya).sort((a,b)=>String(b.salio_en).localeCompare(String(a.salio_en))).slice(0,30);
+  // 2.77: el administrador puede regresar al taller una que se marcó salida por error (solo su último ingreso)
+  const dentro=new Set(adentro.map(a=>a.placa)), ultimo={};
+  for(const m of mov) if(!ultimo[m.placa] || String(m.entro_en)>String(ultimo[m.placa].entro_en)) ultimo[m.placa]=m;
+  const regresable = m => esAdm() && m.id && !dentro.has(m.placa) && ultimo[m.placa]===m;
   if(sal.length) h+=`<h2 class="sec">Ya salieron</h2><div class="orden">`+sal.map(m=>`<div class="tal-hecho"><span class="plate" style="font-size:13px">${esc(m.placa)}</span>
-      <span>${m.motivo?verMotivos(m.motivo)+' · ':''}estuvo <b>${cuanto(m.entro_en,m.salio_en)}</b><br><small>Salió ${esc(hora(m.salio_en))}${m.salio_nombre?' · '+esc(m.salio_nombre):''}</small></span><span>✅</span></div>`).join('')+`</div>`;
+      <span>${m.motivo?verMotivos(m.motivo)+' · ':''}estuvo <b>${cuanto(m.entro_en,m.salio_en)}</b><br><small>Salió ${esc(hora(m.salio_en))}${m.salio_nombre?' · '+esc(m.salio_nombre):''}</small></span>${regresable(m)?`<button class="btn tal-reg" data-treg="${m.id}" title="Se marcó salida por error: vuelve a «En el taller ahora»">↩️ Regresar</button>`:'<span>✅</span>'}</div>`).join('')+`</div>`;
   el.innerHTML=h;
 }
 // Recarga liviana: solo lo del taller (no las 1000 órdenes), para que se sienta al instante
@@ -1216,6 +1221,15 @@ function abrirSalida(placa){
   $('tlT').textContent='¿Cuándo sale?'; $('tlErr').textContent=''; $('tlOk').disabled=false; $('tlOk').textContent='✅ Guardar salida';
   $('shTal').hidden=false;
 }
+// 2.77: regresar al taller (solo administradores): se quita la salida y vuelve con su hora de ingreso
+function abrirRegresar(id){
+  const m=(S.mov||[]).find(x=>String(x.id)===String(id)); if(!m||!esAdm()) return;
+  S.tl={modo:'reg', placa:m.placa, id:m.id};
+  $('tlBody').innerHTML=`<div class="tal-quien"><span class="plate" style="font-size:22px">${esc(m.placa)}</span><small>Entró ${esc(hora(m.entro_en))} · salió ${esc(hora(m.salio_en))}${m.salio_nombre?' ('+esc(m.salio_nombre)+')':''}</small></div>
+    <div class="note">¿La salida se marcó por error? La unidad vuelve a <b>«En el taller ahora»</b> con su hora de ingreso de siempre, y su tiempo en taller sigue contando. Queda anotado que lo hiciste tú.</div>`;
+  $('tlT').textContent='↩️ Regresar al taller'; $('tlErr').textContent=''; $('tlOk').disabled=false; $('tlOk').textContent='↩️ Sí, sigue en el taller';
+  $('shTal').hidden=false;
+}
 // 2.69: editar lo que está adentro: motivos, detalle y la hora de ingreso
 function abrirEditar(placa){
   const u=(S.adentro||[]).find(x=>x.placa===placa); if(!u||!u.id) return;
@@ -1245,7 +1259,8 @@ document.querySelectorAll('[data-cerrar="tal"]').forEach(b=>b.onclick=()=>$('shT
 const ERR_TAL={YA_EN_TALLER:'Esa unidad ya está en el taller.', NO_ESTA_EN_TALLER:'Esa unidad ya no figura en el taller.', NO_AUTORIZADO:'Tu usuario no puede marcar esto.', FALTA_PLACA:'Escribe la placa.',
   HORA_FUTURA:'La hora de entrada no puede ser más tarde que ahora.', HORA_MUY_ANTIGUA:'Esa hora es de hace más de 30 días.', HORA_MUY_LEJANA:'La salida puede ponerse como mucho 24 horas adelante.',
   ANTES_DE_ENTRAR:'La salida no puede ser antes de la hora en que entró.', CRUZA_CON_OTRA:'Esa hora es antes de su última salida. Revisa la hora.',
-  YA_SALIO:'Esa unidad ya salió: ya no se puede editar aquí.', DESPUES_DE_SALIR:'La hora de ingreso no puede ser después de su salida.', NO_EXISTE:'Ese ingreso ya no existe. Actualiza la página.'};
+  YA_SALIO:'Esa unidad ya salió: ya no se puede editar aquí.', NO_HA_SALIDO:'Esa unidad ya figura en el taller.',
+  HAY_UNA_POSTERIOR:'Esa placa tiene un ingreso más nuevo: solo se puede regresar el último.', DESPUES_DE_SALIR:'La hora de ingreso no puede ser después de su salida.', NO_EXISTE:'Ese ingreso ya no existe. Actualiza la página.'};
 const codTal = e => { const t=(e&&(e.message||e.details||''))+''; return Object.keys(ERR_TAL).find(k=>t.includes(k)); };
 const sinFuncion = r => r.error && (r.status===404 || /PGRST202|Could not find|does not exist/i.test((r.error.message||'')+' '+(r.error.code||'')));
 function horaElegida(){
@@ -1263,6 +1278,11 @@ $('fTal').onsubmit = async e => {
   const t=h.iso?new Date(h.iso).getTime():Date.now();
   const listo = (msg, txt) => { S.tl.enviando=false; ocupado(false, txt); $('shTal').hidden=true; toast(msg); cargarTaller(); };
   const falla = (msg, txt) => { S.tl.enviando=false; ocupado(false, txt); err.textContent=msg; };
+  if(S.tl.modo==='reg'){
+    S.tl.enviando=true; ocupado(true,'Guardando…');
+    const r=await sb.rpc('reabrir_taller',{p_id:S.tl.id});
+    return r.error ? falla(errTal(r,21),'↩️ Sí, sigue en el taller') : listo(`↩️ ${S.tl.placa} volvió a «En el taller».`,'↩️ Sí, sigue en el taller');
+  }
   if(S.tl.modo==='edi'){
     const nota=($('tlNota').value||'').trim();
     if(h.iso && t>Date.now()+5*60000) return err.textContent=ERR_TAL.HORA_FUTURA;
@@ -1297,6 +1317,7 @@ $('pTal').addEventListener('click',e=>{
   if(b.dataset.tent) abrirEntrada('');
   else if(b.dataset.tsal) abrirSalida(b.dataset.tsal);
   else if(b.dataset.tedi) abrirEditar(b.dataset.tedi);
+  else if(b.dataset.treg) abrirRegresar(b.dataset.treg);
 });
 const confirmarSalida = p => { const k='sal:'+p; if(S.open.has(k)){ S.open.delete(k); return true; } S.open.add(k); toast(`Pulsa otra vez «Ya salió» para confirmar ${p}.`); setTimeout(()=>S.open.delete(k),5000); return false; };
 
