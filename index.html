@@ -52,6 +52,10 @@ h1 span{color:var(--accent)}
 label.lb{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:6px}
 input[type=email],input[type=password],input[type=search],textarea,select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--fg);font:16px var(--f-body);padding:11px}
 .err{color:var(--crit);font-size:14px;min-height:1em}
+.dic-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 4px}
+.dic-est{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--line,#e5e7eb);white-space:pre-line}
+.dic-est.ok{border-color:#86efac}.dic-est.mal{border-color:#fca5a5;color:var(--crit,#b91c1c)}
+#dTxt{min-height:150px;font-size:16px}
 .note{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:14px}
 .note.ok{background:var(--ok-bg);color:var(--ok)}
 .nplan{display:flex;gap:10px;align-items:flex-start;margin:0 12px 10px;padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:14px;line-height:1.4}
@@ -331,6 +335,19 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
     </form>
   </div>
 </div>
+<div id="shDic" hidden>
+  <div class="sheet-bg" data-cerrar="dic"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dT">
+    <form class="wrap frm" id="fDic">
+      <div><h3 id="dT">🎙️ Armar el plan</h3><p class="sub">Escríbelo como lo dirías. Para dictar, toca el 🎤 del teclado.</p></div>
+      <div class="chips" id="dDia"></div>
+      <textarea id="dTxt" maxlength="4000" placeholder="Ej.: BAI-908 eléctrico y mecánico con Michel, luego la C6T con Jhoel. En la arena la TFL-976."></textarea>
+      <p class="meta">Placa completa o sus 3 primeras letras · después de cada placa, quién la atiende. Lo de la arena: «en la arena …». El Generador lo arma en unos minutos y reemplaza el plan de ese día.</p>
+      <div class="err" id="dErr" role="alert"></div>
+      <div class="actions"><button class="btn" type="button" data-cerrar="dic">Cancelar</button><button class="btn primary" type="submit" id="dOk">📤 Mandar plan</button></div>
+    </form>
+  </div>
+</div>
 <div id="shNota" hidden>
   <div class="sheet-bg" data-cerrar="nota"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nT">
@@ -481,7 +498,7 @@ async function todo(armar){
 async function cargar(){
   try{
     const desdeReg=new Date(Date.now()-45*86400000).toISOString().slice(0,10);
-    const [o,t,tc,pb,rg,es,np,tm,ct] = await Promise.all([
+    const [o,t,tc,pb,rg,es,np,tm,ct,pdic] = await Promise.all([
       todo(()=>sb.from('ordenes').select('*').like('id','OS-%').order('id')),
       todo(()=>sb.from('trabajos').select('*').like('orden_id','OS-%').order('criticidad',{ascending:false}).order('id')),
       sb.from('tecnicos').select('*'),
@@ -494,7 +511,9 @@ async function cargar(){
       // 2.74: quien tiene la vista simple (Bryan, Roy) no usa Taller: no se le baja
       simple()?Promise.resolve({data:[],error:null}):sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400),
       // 2.72: cotizaciones (si la nube aún no tiene el paso 17, la pestaña no aparece)
-      sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300)]);
+      sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300),
+      // 2.78: lo que el administrador dictó para el plan (la nube solo se lo da a los administradores)
+      sb.from('planes_dictados').select('id,fecha,texto,estado,resultado,creado_nombre,creado_en,armado_en').order('id',{ascending:false}).limit(5)]);
     if(o.error||t.error) throw (o.error||t.error);
     S.ord=o.data||[]; S.trab=t.data||[];
     const tecs=tc.data||[]; S.tec=Object.fromEntries(tecs.map(x=>[x.id,x.nombre]));
@@ -517,6 +536,7 @@ async function cargar(){
     S.porPend={}; for(const x of S.trab) if(x.pendiente_id){ const a=S.porPend[x.pendiente_id]; if(!a||x.estado==='HECHO'||(x.estado==='ANULADO'&&a!=='HECHO')) S.porPend[x.pendiente_id]=x.estado; }
     S.reg_ok=!rg.error; S.reg=rg.data||[]; S.est=es.data||[]; S.mov=(tm&&!tm.error)?(tm.data||[]):null;
     S.cot=(ct&&!ct.error)?(ct.data||[]):null;
+    S.dic=(pdic&&!pdic.error)?(pdic.data||[]):null;
     recordarSimple();
     S.notas=Object.fromEntries(((np&&!np.error&&np.data)||[]).filter(n=>n.nota).map(n=>[n.fecha+'|'+n.placa,n.nota]));
     $('dlFlota').innerHTML=Object.keys(S.flota).map(p=>`<option value="${esc(p)}">`).join('');
@@ -545,6 +565,7 @@ function suscribir(){
     .on('postgres_changes',{event:'*',schema:'public',table:'notas_plan'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'taller_movimientos'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'cotizaciones'},pronto)
+    .on('postgres_changes',{event:'*',schema:'public',table:'planes_dictados'},pronto)
     .subscribe(st=>{ if(st==='SUBSCRIBED') live(true,'En vivo'); });
   clearInterval(sondeo); sondeo=setInterval(()=>{ cargar(); enviarCola(); }, 30000);
 }
@@ -605,12 +626,43 @@ function porCategoria(lista){
   for(const {u,ws} of lista) for(const w of ws){ const c=w.c||'OTROS'; (m[c]=m[c]||new Map()); if(!m[c].has(u.p)) m[c].set(u.p,{u,ws:[]}); m[c].get(u.p).ws.push(w); }
   return Object.entries(m).sort((a,b)=>b[1].size-a[1].size);
 }
+// 2.78: el administrador arma el plan escribiendo o dictando; el Generador lo arma y lo publica
+function barraDictado(){
+  if(!esAdm() || S.dic===null) return '';
+  const d=(S.dic||[])[0], t=d?String(d.creado_en||''):'';
+  let est='';
+  if(d){ const cu=`plan del ${esc(dia(String(d.fecha)))} · ${esc(hora(d.creado_en))}`;
+    est = d.estado==='NUEVO' ? `<div class="dic-est">⏳ Mandado (${cu}). El Generador lo arma en unos minutos si está abierto.</div>`
+        : d.estado==='ERROR' ? `<div class="dic-est mal">⚠️ No se pudo armar (${cu}): ${esc(d.resultado||'')}</div>`
+        : (Date.now()-new Date(d.armado_en||t).getTime()<6*3600000) ? `<div class="dic-est ok">✅ Armado (${cu}). ${esc(d.resultado||'')}</div>` : ''; }
+  return `<div class="dic-bar"><button class="btn primary" data-dictar="1">🎙️ Armar plan</button><span class="meta">escrito o dictado</span></div>${est}`;
+}
+function abrirDictado(){
+  const hoy=hoyISO(), man=new Date(Date.now()+86400000), mf=man.getFullYear()+'-'+String(man.getMonth()+1).padStart(2,'0')+'-'+String(man.getDate()).padStart(2,'0');
+  S.dicF=S.dicF&&S.dicF>=hoy?S.dicF:hoy;
+  $('dDia').innerHTML=[[hoy,'Hoy'],[mf,'Mañana']].map(([f,t])=>`<button type="button" class="chip" data-dicf="${f}" aria-pressed="${f===S.dicF}">${t} · ${esc(dia(f))}</button>`).join('');
+  $('dErr').textContent=''; $('dOk').disabled=false; $('shDic').hidden=false; setTimeout(()=>$('dTxt').focus(),50);
+}
+$('dDia').addEventListener('click',e=>{ const b=e.target.closest('[data-dicf]'); if(!b) return; S.dicF=b.dataset.dicf;
+  document.querySelectorAll('#dDia [data-dicf]').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
+document.querySelectorAll('[data-cerrar="dic"]').forEach(b=>b.onclick=()=>$('shDic').hidden=true);
+$('fDic').onsubmit=async e=>{
+  e.preventDefault(); const tx=($('dTxt').value||'').trim(); $('dErr').textContent='';
+  if(!tx) return $('dErr').textContent='Escribe o dicta las placas y quién las atiende.';
+  $('dOk').disabled=true;
+  const r=await sb.rpc('dictar_plan',{p_fecha:S.dicF, p_texto:tx});
+  $('dOk').disabled=false;
+  if(r.error){ const m=(r.error.message||'')+'';
+    return $('dErr').textContent = esRed(r.error)?'Sin señal: inténtalo otra vez.' : sinFuncion(r)?'Falta activar esto en la nube (paso 22).'
+      : /NO_AUTORIZADO/.test(m)?'Solo un administrador arma el plan.' : /FECHA_FUERA/.test(m)?'Elige hoy o mañana.' : 'No se pudo: '+m; }
+  $('shDic').hidden=true; $('dTxt').value=''; toast('📤 Plan mandado: el Generador lo arma en unos minutos.'); cargar();
+};
 function pintarPlan(){
   const el=$('pPlan');
-  if(!S.planes.length){ el.innerHTML=`<div class="empty"><b>Sin plan del día</b>Cuando Frank publique el plan desde la PC aparece aquí.</div>`; return; }
+  if(!S.planes.length){ el.innerHTML=barraDictado()+`<div class="empty"><b>Sin plan del día</b>${esAdm()?'Ármalo con «🎙️ Armar plan» o desde la PC.':'Cuando Frank publique el plan aparece aquí.'}</div>`; return; }
   const P=S.planes.find(p=>p.f===S.dia)||S.planes[0], adm=esAdm(), hoy=hoyISO();
   const futuro=P.f>hoy, R=P.res||{}; S.fPlan=P.f;
-  let h=`<div class="bar2"><div class="chips">`+S.planes.map(p=>`<button class="chip" data-dia="${esc(p.f)}" aria-pressed="${p.f===P.f}">${p.f===hoy?'Hoy':p.hoy?'Último · '+esc(dia(p.f)):esc(dia(p.f))}</button>`).join('')+`</div></div>`;
+  let h=barraDictado()+`<div class="bar2"><div class="chips">`+S.planes.map(p=>`<button class="chip" data-dia="${esc(p.f)}" aria-pressed="${p.f===P.f}">${p.f===hoy?'Hoy':p.hoy?'Último · '+esc(dia(p.f)):esc(dia(p.f))}</button>`).join('')+`</div></div>`;
   h+=`<h2 class="sec">Plan del ${esc(dia(P.f))}</h2>`;
   if(futuro||P.py) h+=`<div class="proy">PROYECTADO · puede cambiar si hay imprevistos</div>`;
   else if(P.f<hoy) h+=`<div class="proy">${P.hoy?'Todavía no se publica el plan de hoy: este es el último que llegó.':'Plan pasado: así quedó el avance de ese día.'}</div>`;
@@ -1326,6 +1378,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.o){ S.open.has(b.dataset.o)?S.open.delete(b.dataset.o):S.open.add(b.dataset.o); pintarOrdenes(); }
   else if(b.dataset.u){ const k=(b.dataset.ab?'c':'')+b.dataset.u; S.open.has(k)?S.open.delete(k):S.open.add(k); pintarPlan(); }
   else if(b.dataset.nota) abrirNota(b.dataset.nota);
+  else if(b.dataset.dictar) abrirDictado();
   else if(b.dataset.dia){ S.dia=b.dataset.dia; pintarPlan(); }
   else if(b.dataset.vt!==undefined){ S.verTec=b.dataset.vt; pintarPlan(); }
   else if(b.dataset.vc){ S.verCat=b.dataset.vc; pintarPlan(); }
