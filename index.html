@@ -1655,6 +1655,13 @@ function pintarGen(nuevaEsp){
     $('gAct').disabled=!(g.marcados.size+(g.nuevos||[]).length); }
   const n=g.marcados.size+(g.nuevos||[]).length;
   $('gOk').textContent=n?`Generar orden (${n})`:'Generar orden en blanco';
+  // 2.81 (05-12-2026): nunca una orden vacía cuando hay trabajo. Si la placa ya tiene abierta una
+  // orden de esta especialidad, o tiene pendientes sin marcar, no se genera en blanco: se imprime la
+  // abierta con todo («Imprimir orden completa») o se marcan los trabajos.
+  const abEsp=g.esp&&S.ord.find(o=>o.placa===P&&!CERRADAS.includes(o.estado)&&o.especialidad===g.esp);
+  if(!n && abEsp){ $('gOk').disabled=true; $('gOk').textContent=`Ya está abierta ${abEsp.id}: imprime esa`;
+    $('gAbiertas').hidden=false; $('gAbiertas').textContent=`${abEsp.id} (${g.esp}) sigue abierta con ${trDe(abEsp.id).filter(t=>t.estado==='PENDIENTE').length} trabajo(s). No se genera otra en blanco: imprímela completa${esAdm()?' con «Imprimir orden completa»':' desde Órdenes'}.`; }
+  else if(!n && lista.length){ $('gOk').disabled=true; $('gOk').textContent=`Marca los trabajos (hay ${lista.length})`; }
 }
 function agregarNuevoGen(){ const d=$('gNuevo').value.trim(); if(!d) return;
   S.gen.nuevos=(S.gen.nuevos||[]).concat([{d:d.slice(0,500), c:S.gen.crit||5}]); $('gNuevo').value=''; pintarGen(); $('gNuevo').focus(); }
