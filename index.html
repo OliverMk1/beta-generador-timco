@@ -361,6 +361,19 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
     </form>
   </div>
 </div>
+<div id="shTerm" hidden>
+  <div class="sheet-bg" data-cerrar="term"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tmT">
+    <form class="wrap frm" id="fTerm">
+      <div><h3 id="tmT">🏁 Terminar orden</h3><p class="sub" id="tmSub"></p></div>
+      <div id="tmBody"></div>
+      <div><label class="lb" for="tmTxt">Nota (opcional)</label>
+        <textarea id="tmTxt" maxlength="200" placeholder="Ej.: la unidad salió a ruta, falta el repuesto"></textarea></div>
+      <div class="err" id="tmErr" role="alert"></div>
+      <div class="actions"><button class="btn" type="button" data-cerrar="term">Cancelar</button><button class="btn primary" type="submit" id="tmOk">🏁 Terminar orden</button></div>
+    </form>
+  </div>
+</div>
 <div id="shGen" hidden>
   <div class="sheet-bg" data-cerrar="gen"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gT">
@@ -795,7 +808,8 @@ function pintarOrdenes(){
       ${fuera(o)?`<div class="note" style="margin:0 12px 10px">⚠ <b>${fuera(o)} pendiente(s) nuevo(s)</b> de ${esc(o.placa)} (${esc(o.especialidad)}) no están en esta orden. <button class="btn primary sm" data-act="${esc(o.placa)}" data-act-esp="${esc(o.especialidad)}">Actualizar la orden</button></div>`:''}
       ${op?ts.map(t=>item(t,enCola.get(t.id))).join(''):''}
       ${op&&!ts.length&&!regsDe(o.id).length&&!CERRADAS.includes(o.estado)?`<div class="note" style="margin:0 12px 10px">Orden en blanco: no trae trabajos. Anota abajo lo que se hizo en la unidad.</div>`:''}
-      ${op&&esAdm()&&ts.some(t=>t.estado==='PENDIENTE'&&!enCola.has(t.id))?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn primary sm" data-oc="${esc(o.id)}" data-ov="HECHO">Finalizar toda la orden</button><button class="btn sm" data-oc="${esc(o.id)}" data-ov="ANULADO">Anular toda la orden</button></div>`:''}
+      ${op&&!CERRADAS.includes(o.estado)?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn primary sm" data-term="${esc(o.id)}">🏁 Terminar orden</button><span class="meta">La unidad se va: lo que no marcaste vuelve a pendientes.</span></div>`:''}
+      ${op&&esAdm()&&ts.some(t=>t.estado==='PENDIENTE'&&!enCola.has(t.id))?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-oc="${esc(o.id)}" data-ov="HECHO">Finalizar toda la orden</button><button class="btn sm" data-oc="${esc(o.id)}" data-ov="ANULADO">Anular toda la orden</button></div>`:''}
       ${op?anotadosEn(o.id):''}
       ${op&&!CERRADAS.includes(o.estado)?`<div class="item"><span></span><div><button class="btn sm" data-ra="${esc(o.id)}" data-rp="${esc(o.placa)}" data-re="${esc(o.especialidad||'')}">+ Añadir trabajo a esta orden</button></div></div>`:''}
       ${op&&esAdm()?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-pdf="${esc(o.id)}">Descargar PDF</button><button class="btn sm" data-pdfs="${esc(o.id)}">Compartir / Imprimir</button></div>`:''}</article>`; }).join('');
@@ -1396,6 +1410,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='verCerr'){ S.verCerradas=!S.verCerradas; pintarOrdenes(); }
   else if(b.dataset.c) abrir(b.dataset.c);
   else if(b.dataset.oc) abrirOrden(b.dataset.oc, b.dataset.ov);
+  else if(b.dataset.term) abrirTerminar(b.dataset.term);
   else if(b.dataset.pdf) entregarPDF(b.dataset.pdf, false, b);
   else if(b.dataset.pdfs) entregarPDF(b.dataset.pdfs, true, b);
   else if(b.dataset.ge){ S.gen.esp=b.dataset.ge; pintarGen(true); }
@@ -1561,6 +1576,36 @@ async function cerrarOrdenEntera(sh, com, mot, btn, err, fin){
   toast(fallos.length ? `${hechos} cerrados; ${fallos.length} no se pudieron (${fallos[0]}).`
                       : `Orden ${sh.res==='HECHO'?'finalizada':'anulada'}: ${hechos} trabajo(s).`);
 }
+
+// ---------- 2.83: terminar una orden incompleta (la unidad se va) ----------
+// Lo hecho queda hecho; lo que nadie marcó vuelve a pendientes, nunca se da por hecho.
+function abrirTerminar(oid){
+  const o=S.ord.find(x=>x.id===oid); if(!o||CERRADAS.includes(o.estado)) return;
+  const ts=trDe(oid).filter(t=>t.estado!=='NO_TRABAJADO'), n=e=>ts.filter(t=>t.estado===e).length;
+  const cola=S.cola.filter(c=>ts.some(t=>t.id===c.id)).length, sin=n('PENDIENTE')-cola;
+  S.term={oid,cola};
+  $('tmSub').innerHTML=`<span class="plate">${esc(o.placa)}</span> <b>${esc(o.id)}</b> · ${esc(o.especialidad||'')}`;
+  $('tmBody').innerHTML=`<div class="note">✅ Hechos: <b>${n('HECHO')}</b> · ⚠ No se pudo: <b>${n('NO_SE_PUDO')}</b> · Anulados: <b>${n('ANULADO')}</b><br>
+    ${sin>0?`<b>${sin} sin marcar</b> vuelven a pendientes y saldrán en la próxima orden de ${esc(o.placa)}. No se dan por hechos.`:'Todo está marcado.'}
+    ${n('NO_SE_PUDO')?`<br>Lo que no se pudo también vuelve a pendientes.`:''}</div>
+    ${sin>0&&n('HECHO')===0?`<p class="meta">Si sí trabajaste algo, ciérralo primero con su foto.</p>`:''}`;
+  $('tmTxt').value=''; $('tmErr').textContent=cola?`Hay ${cola} cierre(s) guardados sin enviar: espera a tener señal.`:'';
+  $('tmOk').disabled=!!cola; $('tmOk').textContent='🏁 Terminar orden'; $('shTerm').hidden=false;
+}
+document.querySelectorAll('[data-cerrar="term"]').forEach(b=>b.onclick=()=>$('shTerm').hidden=true);
+$('fTerm').onsubmit=async e=>{
+  e.preventDefault(); const st=S.term, err=$('tmErr'), btn=$('tmOk'); if(!st||st.cola) return;
+  if(!navigator.onLine) return err.textContent='Para terminar la orden hace falta señal.';
+  btn.disabled=true; btn.textContent='Terminando…'; err.textContent='';
+  const { data, error } = await sb.rpc('terminar_orden',{p_orden:st.oid,p_nota:$('tmTxt').value.trim()||null});
+  if(error){ const k=codigoDe(error);
+    err.textContent = k==='ORDEN_CERRADA'?'Esa orden ya estaba cerrada.':k==='NO_AUTORIZADO'?'Esta orden no es de tu especialidad.':
+      /PGRST202|function/i.test((error.code||'')+' '+(error.message||''))?'Falta un paso en la nube: avísale a Frank.':(ERRORES[k]||'No se pudo terminar. Inténtalo otra vez.');
+    btn.disabled=false; btn.textContent='🏁 Terminar orden'; if(k==='ORDEN_CERRADA') cargar(); return; }
+  $('shTerm').hidden=true; S.open.delete(st.oid);
+  toast(`Orden ${st.oid} terminada: ${data.hechos} hecho(s)`+(data.vuelven_a_pendientes?`, ${data.vuelven_a_pendientes} vuelven a pendientes.`:'.'));
+  cargar();
+};
 
 // ---------- cierres sin señal: se guardan en el celular y salen solos ----------
 let DB=null;
