@@ -888,6 +888,7 @@ function pintarAceite(){
 let tBH; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bHist'){ clearTimeout(tBH); const v=e.target.value; tBH=setTimeout(()=>{ S.bHist=v; pintarHist(); const i=$('bHist'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } },300); } });
 function pintarHist(){
   const el=$('pHist'), adm=!!(S.me&&S.me.es_admin);
+  if(adm&&S.histReal) return pintarReal(el);
   const enCola=new Map(S.cola.map(c=>[c.id,c]));
   const todos=adm&&S.histTodos, tecF=todos?(S.histTec||'TODOS'):'TODOS', bH=sinT(S.bHist||'');
   let ts=S.trab.filter(t=>t.estado!=='PENDIENTE'&&t.estado!=='NO_TRABAJADO'&&t.cerrado_por&&(todos||t.cerrado_por===S.uid));
@@ -902,13 +903,13 @@ function pintarHist(){
   ts.sort((a,b)=>String(b.cerrado_en).localeCompare(String(a.cerrado_en)));
   const hechos=ts.filter(t=>t.estado==='HECHO').length;
   let h=`<h2 class="sec">${adm&&S.histTodos?'Trabajos de todos':'Mis trabajos'}</h2><p class="sub">${ts.length} cierres · ${hechos} hechos. Las fotos de órdenes ya cerradas quedan guardadas en la PC del taller.</p>`;
-  if(adm) h+=`<div class="bar2"><div class="chips"><button class="chip" data-hist="0" aria-pressed="${!S.histTodos}">Los míos</button><button class="chip" data-hist="1" aria-pressed="${S.histTodos}">De todos</button></div></div>`;
+  if(adm) h+=chipsHist();
   if(todos){
     const tecs=Object.entries(cuenta).map(([id,n])=>[id,S.tec[id]||'Técnico',n]).sort((a,b)=>a[1].localeCompare(b[1]));
     h+=`<div class="chips" id="hTec" style="flex-wrap:wrap;margin-top:8px"><button class="chip" data-htec="TODOS" aria-pressed="${tecF==='TODOS'}">Todos</button>`
       +tecs.map(([id,n,c])=>`<button class="chip" data-htec="${esc(id)}" aria-pressed="${tecF===id}">${esc(n)} · ${c}</button>`).join('')+`</div>
       <input type="search" class="buscar" id="bHist" placeholder="Buscar placa, orden o trabajo" aria-label="Buscar placa, orden o trabajo" value="${esc(S.bHist||'')}" style="margin-top:8px">`;
-    if(anot.length) h+=`<h2 class="sec">Trabajos anotados por su cuenta (${anot.length})</h2><div class="orden">`+anot.slice(0,80).map(r=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(r.placa==='STOCK'?'📦 STOCK':r.placa)}</span><div class="ib">
+    if(anot.length) h+=`<h2 class="sec">Trabajos anotados por su cuenta (${anot.length})</h2><div class="orden">`+anot.slice(0,80).map(r=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(r.placa))}</span><div class="ib">
       <span class="desc">${esc(r.descripcion)}</span><span class="meta"><span class="pill e-HECHO">Hecho</span><span>${esc(dia(r.fecha))}</span><span>${esc(S.tec[r.creado_por]||r.atendio||'')}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}${r.orden_id?`<span>${esc(r.orden_id)}</span>`:''}</span>
       ${miniaturas({foto_path:null,fotos:r.fotos||[]})}</div></div>`).join('')+`</div>`;
     h+=`<h2 class="sec">Cierres de órdenes (${ts.length})</h2>`;
@@ -937,6 +938,160 @@ function pintarHist(){
     </div></div>`;
   }
   el.innerHTML=h+html+`</div>`+(ts.length>300?`<p class="sub">Se muestran los 300 más recientes.</p>`:'');
+}
+
+// ---------- 2.87 · Trabajos realizados (últimos 2 meses) con fotos, para el administrador ----------
+// Los publica el Generador desde la base (clave «realizados»): lo hecho por todos, con las fotos de
+// antes (checklist) y de después (celular, encargos), y el informe en PDF de una placa.
+S.rOp='TODOS'; S.rCat='TODAS'; S.rPer=60; S.rOrd='rec'; S.rFoto=false; S.rTope=60; S.rBus=''; S.rFirm=new Set();
+const chipsHist = () => `<div class="bar2"><div class="chips" style="flex-wrap:wrap"><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal}">Los míos</button><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal}">De todos</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal}">📸 Realizados (2 meses)</button></div></div>`;
+const nomOp = n => String(n||'').toLowerCase().replace(/(^|[\s,])\S/g, m=>m.toUpperCase());
+const opsDe = r => String(r.a||'').split(/\s*,\s*|\s+Y\s+/i).map(x=>x.trim()).filter(x=>x&&x!=='TODOS');
+const diasAtras = n => { const d=new Date(hoyISO()+'T12:00:00'); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
+let tBR; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bReal'){ clearTimeout(tBR); const v=e.target.value; tBR=setTimeout(()=>{ S.rBus=v; S.rTope=60; pintarHist(); const i=$('bReal'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } },300); } });
+function filtrarReal(d){
+  const b=sinT(S.rBus), desde=diasAtras(S.rPer);
+  let xs=d.filter(r=>String(r.f||'')>=desde&&(!b||sinT(r.p).includes(b)||sinT(r.x).includes(b)||sinT(r.d).includes(b)||sinT(r.a).includes(b)));
+  if(S.rFoto) xs=xs.filter(r=>(r.fs||[]).length);
+  return xs;
+}
+async function firmarReal(rutas){
+  const faltan=[...new Set(rutas)].filter(p=>p&&!S.urls[p]&&!S.rFirm.has(p)); if(!faltan.length) return false;
+  faltan.forEach(p=>S.rFirm.add(p));
+  for(let i=0;i<faltan.length;i+=100){
+    try{ const { data } = await sb.storage.from('evidencias').createSignedUrls(faltan.slice(i,i+100), 3600);
+      (data||[]).forEach(x=>{ if(x.signedUrl) S.urls[x.path]=x.signedUrl; }); }catch(_){}
+  }
+  return true;
+}
+function pintarReal(el){
+  const P=S.pubs.realizados;
+  let h=`<h2 class="sec">Trabajos realizados</h2>`+chipsHist();
+  if(!P||!P.datos){ cargarPub('realizados');
+    el.innerHTML=h+`<div class="empty"><b>${P&&!P.cargando&&!P.datos?'Todavía no hay trabajos realizados en la nube':'Cargando trabajos realizados…'}</b>${P&&!P.cargando&&!P.datos?'El Generador los sube en su próxima vuelta.':''}</div>`; return; }
+  cargarPub('realizados');
+  const D=P.datos, base=filtrarReal(D.d||[]);
+  // operadores y especialidades, con su cuenta (sobre lo ya filtrado por periodo y búsqueda)
+  const cOp={}, cCat={};
+  base.forEach(r=>{ opsDe(r).forEach(o=>cOp[o]=(cOp[o]||0)+1); cCat[r.c||'']=(cCat[r.c||'']||0)+1; });
+  if(S.rOp!=='TODOS'&&!cOp[S.rOp]) S.rOp='TODOS';
+  if(S.rCat!=='TODAS'&&!cCat[S.rCat]) S.rCat='TODAS';
+  let vis=base.filter(r=>(S.rOp==='TODOS'||opsDe(r).includes(S.rOp))&&(S.rCat==='TODAS'||(r.c||'')===S.rCat));
+  vis.sort((a,b)=>S.rOrd==='ant'?String(a.f).localeCompare(String(b.f)):String(b.f).localeCompare(String(a.f)));
+  const conF=vis.filter(r=>(r.fs||[]).length).length;
+  h+=`<p class="sub">Lo hecho por todos en los últimos ${D.dias||60} días, con sus fotos${P.act?` · al ${esc(dia(P.act).replace(/\.$/,''))}`:''}.${D.faltan?` Faltan subir ${D.faltan} foto(s): llegan en las próximas vueltas del Generador.`:''}</p>
+    <input type="search" class="buscar" id="bReal" placeholder="Buscar placa, trabajo u operador" aria-label="Buscar placa, trabajo u operador" value="${esc(S.rBus)}">
+    <div class="chips" style="flex-wrap:wrap;margin-top:8px">${[[7,'7 días'],[30,'30 días'],[60,'2 meses']].map(([n,t])=>`<button class="chip" data-rper="${n}" aria-pressed="${S.rPer===n}">${t}</button>`).join('')}
+      <button class="chip" data-rord="rec" aria-pressed="${S.rOrd==='rec'}">Más recientes</button><button class="chip" data-rord="ant" aria-pressed="${S.rOrd==='ant'}">Más antiguos</button>
+      <button class="chip" data-rfoto="1" aria-pressed="${S.rFoto}">📷 Solo con fotos</button></div>
+    <h2 class="sec" style="font-size:15px">Por operador</h2><div class="chips" style="flex-wrap:wrap"><button class="chip" data-rop="TODOS" aria-pressed="${S.rOp==='TODOS'}">Todos · ${base.length}</button>`
+      +Object.entries(cOp).sort((a,b)=>b[1]-a[1]).map(([o,n])=>`<button class="chip" data-rop="${esc(o)}" aria-pressed="${S.rOp===o}">${esc(nomOp(o))} · ${n}</button>`).join('')+`</div>
+    <h2 class="sec" style="font-size:15px">Por especialidad</h2><div class="chips" style="flex-wrap:wrap"><button class="chip" data-rcat="TODAS" aria-pressed="${S.rCat==='TODAS'}">Todas</button>`
+      +Object.entries(cCat).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<button class="chip" data-rcat="${esc(c)}" aria-pressed="${S.rCat===c}">${esc(ESP_NOM(c))} · ${n}</button>`).join('')+`</div>`;
+  // informe de una placa: aparece cuando lo buscado es una placa con trabajos
+  const pls=[...new Set(vis.map(r=>r.p))], bq=sinT(S.rBus).replace(/\s+/g,'');
+  const placaInf=pls.length===1?pls[0]:pls.find(p=>sinT(p).replace(/\s+/g,'')===bq);
+  h+= placaInf ? `<div class="adm" style="margin-top:10px"><button class="btn primary" data-rinf="${esc(placaInf)}">📄 Informe PDF de ${esc(vePlaca(placaInf))}</button><button class="btn" data-rinf="${esc(placaInf)}" data-rcomp="1">Compartir</button></div>`
+    : `<p class="sub" style="margin-top:8px">Para sacar el informe en PDF de una unidad, escribe su placa en el buscador.</p>`;
+  h+=`<div class="note" style="margin-top:10px">${vis.length} trabajo(s) · ${conF} con fotos.</div>`;
+  if(!vis.length){ el.innerHTML=h+`<div class="empty"><b>Nada con ese filtro</b>Prueba con otro periodo u operador.</div>`; return; }
+  const tope=Math.min(vis.length,S.rTope||60), ver=vis.slice(0,tope);
+  let ult='', html='';
+  for(const r of ver){
+    if(r.f!==ult){ if(ult) html+=`</div>`; html+=`<h2 class="sec" style="font-size:15px">${esc(dia(r.f))}</h2><div class="orden">`; ult=r.f; }
+    const fs=(r.fs||[]).filter(x=>S.urls[x[0]]);
+    html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(r.p))}</span><div class="ib">
+      <span class="desc">${esc(r.x)}</span>${r.d?`<span class="meta">${esc(r.d)}</span>`:''}
+      <span class="meta"><span class="pill e-HECHO">${esc(ESP_NOM(r.c))}</span>${r.a?`<span>${esc(nomOp(r.a))}</span>`:''}${r.r&&r.r!==r.f?`<span>reportado ${esc(dia(r.r))}</span>`:''}${(r.fs||[]).length?`<span>${r.fs.length} foto(s)</span>`:''}</span>
+      ${fs.length?`<span class="meta">${fs.map(x=>`<a href="${esc(S.urls[x[0]])}" target="_blank" rel="noopener" title="${x[1]==='A'?'Antes (reporte)':'Después (trabajo hecho)'}"><img class="thumb" src="${esc(S.urls[x[0]])}" alt="${x[1]==='A'?'Foto de antes':'Foto de después'}" loading="lazy"${x[1]==='A'?' style="opacity:.8"':''}></a>`).join('')}</span>`:''}
+    </div></div>`;
+  }
+  el.innerHTML=h+html+`</div>`+(vis.length>tope?`<div class="adm"><button class="btn" id="rMas">Ver más (${vis.length-tope} más)</button></div>`:'');
+  firmarReal(ver.flatMap(r=>(r.fs||[]).map(x=>x[0]))).then(n=>{ if(n&&S.tab==='hist'&&S.histReal) pintarHist(); });
+}
+// --- informe PDF de una placa (como el del Generador, solo con las fotos que hay en la nube) ---
+async function imgData(url){
+  const r=await fetch(url); if(!r.ok) throw new Error('foto');
+  const b=await r.blob();
+  const d=await new Promise((ok,mal)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=mal; f.readAsDataURL(b); });
+  const im=await new Promise((ok,mal)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=mal; i.src=d; });
+  return {d, w:im.naturalWidth||4, h:im.naturalHeight||3};
+}
+async function armarInformeReal(placa){
+  await libsPDF();
+  const D=(S.pubs.realizados||{}).datos||{}, ts=(D.d||[]).filter(r=>r.p===placa&&String(r.f||'')>=diasAtras(S.rPer)).sort((a,b)=>String(b.f).localeCompare(String(a.f)));
+  if(!ts.length) throw new Error('vacio');
+  await firmarReal(ts.flatMap(r=>(r.fs||[]).map(x=>x[0])));
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, M=12, AZ=[0,105,110], NA=[230,120,30];
+  const desde=ts[ts.length-1].f, hasta=ts[0].f, dd=x=>{ const s=String(x||''); return s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4); };
+  const tipo=ts[0].t==='C'?'Carreta':ts[0].t==='T'?'Tracto':'';
+  // cabecera
+  doc.setFillColor(...AZ); doc.rect(0,0,W,30,'F');
+  if(LOGO.startsWith('data:')){ try{ doc.setFillColor(255,255,255); doc.roundedRect(M,6,38,18,2,2,'F'); doc.addImage(LOGO,'PNG',M+2,8,34,14,undefined,'FAST'); }catch(_){} }
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('Informe de trabajos realizados', M+44, 14);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(`${vePlaca(placa).replace(/^\W+\s*/,'')}${tipo&&!SIN_PLACA.includes(placa)?' · '+tipo:''} · del ${dd(desde)} al ${dd(hasta)}`, M+44, 21);
+  doc.setFontSize(8); doc.text('Generado desde Beta Taller el '+new Date().toLocaleDateString('es-PE')+(S.me?' por '+S.me.nombre:''), M+44, 26.5);
+  doc.setTextColor(0); doc.setFillColor(...NA); doc.rect(0,30,W,1.4,'F');
+  // indicadores
+  const cats={}, ops={}; ts.forEach(r=>{ cats[r.c||'']=(cats[r.c||'']||0)+1; opsDe(r).forEach(o=>ops[o]=(ops[o]||0)+1); });
+  const conF=ts.filter(r=>(r.fs||[]).some(x=>S.urls[x[0]])).length;
+  const k=[[ts.length,'trabajos hechos'],[conF,'con fotos'],[Object.keys(cats).length,'especialidades'],[Object.keys(ops).length,'operadores']], kw=(W-2*M-9)/4;
+  k.forEach(([n,t],i)=>{ const x=M+i*(kw+3); doc.setDrawColor(...AZ); doc.setLineWidth(.4); doc.roundedRect(x,37,kw,17,2,2);
+    doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(...AZ); doc.text(String(n),x+kw/2,46,{align:'center'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(80); doc.text(t,x+kw/2,51,{align:'center'}); });
+  doc.setTextColor(0);
+  // resumen por especialidad y operador
+  doc.autoTable({startY:60, head:[['Especialidad','Trabajos']], body:Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,n])=>[ESP_NOM(c),n]),
+    theme:'grid', margin:{left:M,right:W/2+2}, styles:{fontSize:8.5,cellPadding:1.6}, headStyles:{fillColor:AZ,textColor:255}, columnStyles:{1:{halign:'center',cellWidth:22}}});
+  const y1=doc.lastAutoTable.finalY;
+  doc.autoTable({startY:60, head:[['Operador','Trabajos']], body:Object.entries(ops).sort((a,b)=>b[1]-a[1]).map(([o,n])=>[nomOp(o),n]),
+    theme:'grid', margin:{left:W/2+2,right:M}, styles:{fontSize:8.5,cellPadding:1.6}, headStyles:{fillColor:AZ,textColor:255}, columnStyles:{1:{halign:'center',cellWidth:22}}});
+  const y2=Math.max(y1, doc.lastAutoTable.finalY)+6;
+  // detalle
+  doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...AZ); doc.text('Detalle de trabajos', M, y2); doc.setTextColor(0);
+  doc.autoTable({startY:y2+2, head:[['Fecha','Especialidad','Trabajo realizado','Atendió','Fotos']],
+    body:ts.map(r=>[dd(r.f), ESP_NOM(r.c), r.x+(r.d?'\n'+r.d:''), nomOp(r.a)||'-', String((r.fs||[]).filter(x=>S.urls[x[0]]).length||'-')]),
+    theme:'striped', margin:{left:M,right:M}, styles:{fontSize:8,cellPadding:1.5,valign:'middle'}, headStyles:{fillColor:AZ,textColor:255},
+    alternateRowStyles:{fillColor:[240,247,247]}, columnStyles:{0:{cellWidth:20},1:{cellWidth:27},3:{cellWidth:28},4:{cellWidth:13,halign:'center'}}});
+  // registro fotográfico: solo lo que hay en la nube (2 meses). Primero las de después.
+  const conFotos=ts.filter(r=>(r.fs||[]).some(x=>S.urls[x[0]])).slice(0,30);
+  if(conFotos.length){
+    doc.addPage(); let y=16;
+    doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...AZ); doc.text('Registro fotográfico', M, y); doc.setTextColor(0); y+=4;
+    const cw=(W-2*M-6)/2, ch=62;
+    for(const r of conFotos){
+      const fs=[...(r.fs||[])].filter(x=>S.urls[x[0]]).sort((a,b)=>(a[1]==='D'?0:1)-(b[1]==='D'?0:1)).slice(0,4);
+      const filas=Math.ceil(fs.length/2), alto=10+filas*(ch+8);
+      if(y+Math.min(alto,10+ch+8)>285){ doc.addPage(); y=16; }
+      doc.setFillColor(240,247,247); doc.rect(M,y,W-2*M,8,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+      doc.text(doc.splitTextToSize(`${dd(r.f)} · ${ESP_NOM(r.c)} · ${r.x}`, W-2*M-4)[0], M+2, y+5.4); y+=10;
+      for(let i=0;i<fs.length;i++){
+        if(i%2===0&&i>0) y+=ch+8;
+        if(i%2===0&&y+ch+6>290){ doc.addPage(); y=16; }
+        const x=M+(i%2)*(cw+6);
+        try{ const im=await imgData(S.urls[fs[i][0]]); const esc_=Math.min(cw/im.w, ch/im.h), w=im.w*esc_, hh=im.h*esc_;
+          doc.addImage(im.d,'JPEG',x+(cw-w)/2,y+(ch-hh)/2,w,hh,undefined,'FAST'); }catch(_){ doc.setFontSize(8); doc.setTextColor(150); doc.text('(foto no disponible)',x+cw/2,y+ch/2,{align:'center'}); doc.setTextColor(0); }
+        doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(90); doc.text(fs[i][1]==='A'?'ANTES (reporte)':'DESPUÉS (trabajo hecho)', x+cw/2, y+ch+3.5, {align:'center'}); doc.setTextColor(0);
+      }
+      y+=ch+9;
+    }
+  }
+  const n=doc.internal.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(7); doc.setTextColor(130);
+    doc.text('Fotos de los últimos 2 meses; las anteriores quedan en la PC del taller.', M, 292); doc.text(`Pág. ${i} de ${n}`, W-M, 292, {align:'right'}); }
+  return {doc, nombre:`Informe_Trabajos_${placa}_${desde}_al_${hasta}.pdf`};
+}
+async function informeReal(placa, compartir, btn){
+  const txt=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent='Armando PDF…'; }
+  try{
+    const {doc,nombre}=await armarInformeReal(placa);
+    if(compartir){
+      const blob=doc.output('blob'), f=new File([blob],nombre,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:nombre}); }catch(_){} }
+      else { const u=URL.createObjectURL(blob); window.open(u,'_blank'); }
+    } else doc.save(nombre);
+  }catch(e){ toast(esRed(e)?'Sin señal: no se pudo armar el informe.':'No se pudo armar el informe.'); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent=txt; } }
 }
 
 // ---------- Auxilios, unidades en taller y lo que anota el administrador (2.56) ----------
@@ -973,14 +1128,21 @@ function pintarAux(){
 }
 const TIT = {REALIZADO:'Trabajo realizado', PENDIENTE:'Nuevo pendiente', AUXILIO:'Auxilio mecánico', ESTADIA:'Marcar en taller', COTIZACION:'Nueva cotización'};
 const STOCK='STOCK';   // 2.72: trabajos sin unidad (puertas, piezas de stock)
+const BASE='BASE';     // 2.87: trabajos y pendientes para la base (sin placa), p. ej. los de infraestructura
+const SIN_PLACA=[STOCK,BASE];
+const vePlaca = p => p===STOCK?'📦 STOCK':p===BASE?'🏠 BASE':p;
+const puedeBase = () => esAdm() || misEsps().includes('INFRAESTRUCTURA');
 const soles = n => 'S/ '+Number(n||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
 function abrirReg(tipo, placa, orden){
-  S.rg={tipo, orden:orden||null, files:[], acomp:false, con:[], crit:5, stock:placa===STOCK};
+  S.rg={tipo, orden:orden||null, files:[], acomp:false, con:[], crit:5, sin:SIN_PLACA.includes(placa)?placa:''};
   const mia=esAdm()?'':(misEsps()[0]||'');
   const catOpts=`<option value="">Elige la especialidad</option>`+Object.entries(CAT).map(([k,v])=>`<option value="${k}"${k===mia?' selected':''}>${v}</option>`).join('');
   const pl=`<div><label class="lb" for="rgPlaca">Placa</label><input type="text" id="rgPlaca" list="dlFlota" autocomplete="off" value="${esc(placa||'')}" ${orden?'readonly':''} required></div>`;
   let b='';
-  if(tipo==='REALIZADO'&&!orden&&puede('crea_ordenes')) b+=`<div class="chips" id="rgUni"><button type="button" class="chip" data-uni="1" aria-pressed="${!S.rg.stock}">🚛 Unidad</button><button type="button" class="chip" data-uni="0" aria-pressed="${S.rg.stock}">📦 Sin unidad (pieza / stock)</button></div>`;
+  { const stk=tipo==='REALIZADO'&&puede('crea_ordenes'), bas=(tipo==='REALIZADO'||tipo==='PENDIENTE')&&puedeBase();
+    if(!orden&&(stk||bas)) b+=`<div class="chips" id="rgUni" style="flex-wrap:wrap"><button type="button" class="chip" data-uni="" aria-pressed="${!S.rg.sin}">🚛 Unidad</button>`
+      +(bas?`<button type="button" class="chip" data-uni="${BASE}" aria-pressed="${S.rg.sin===BASE}">🏠 Para la base (sin placa)</button>`:'')
+      +(stk?`<button type="button" class="chip" data-uni="${STOCK}" aria-pressed="${S.rg.sin===STOCK}">📦 Pieza / stock</button>`:'')+`</div>`; }
   if(tipo==='COTIZACION') b+=`<p class="sub" style="margin:0">Prueba: se revisa el precio y, al aprobarse, se crea la orden. No es obligatorio.</p>`+pl+`
       <div><label class="lb" for="rgDesc">Qué trabajo hay que hacer</label><textarea id="rgDesc" required placeholder="Por ejemplo: cambiar parachoque posterior"></textarea></div>
       <div><label class="lb" for="rgPrecio">Precio (S/)</label><input type="number" id="rgPrecio" inputmode="decimal" step="0.01" placeholder="0.00"></div>
@@ -1007,7 +1169,7 @@ function abrirReg(tipo, placa, orden){
         <div class="chips" id="rgCon" hidden style="flex-wrap:wrap;margin-top:8px"></div></div>`:''}
       <div><label class="lb">Fotos ${tipo==='REALIZADO'&&!esAdm()?'(al menos una)':'(opcional)'}</label><div class="foto" id="rgFotos"></div>
       <div class="fbtns"><label class="btn sm">Tomar foto<input type="file" id="rgCam" accept="image/*" capture="environment" hidden></label><label class="btn sm">Elegir de la galería<input type="file" id="rgFoto" accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple hidden></label></div></div>`;
-  $('rgT').textContent=TIT[tipo]; $('rgBody').innerHTML=b; if(S.rg.stock) ponerStock(true); $('rgErr').textContent=''; $('rgOk').disabled=false; $('rgOk').textContent='Guardar'; $('shReg').hidden=false;
+  $('rgT').textContent=TIT[tipo]; $('rgBody').innerHTML=b; if(S.rg.sin) ponerSin(S.rg.sin); $('rgErr').textContent=''; $('rgOk').disabled=false; $('rgOk').textContent='Guardar'; $('shReg').hidden=false;
   const alElegir=e=>{ S.rg.files=S.rg.files.concat([...e.target.files]).slice(0,MAX_FOTOS); e.target.value=''; pintarFotosReg(); };
   // 2.65: al escribir la placa se ve lo que ya tiene, para no anotarlo dos veces
   if(tipo==='PENDIENTE'&&!orden){ let tYa; const mira=()=>{ clearTimeout(tYa); tYa=setTimeout(mirarYa,350); }; $('rgPlaca').addEventListener('input',mira); if(placa) mirarYa(); }
@@ -1024,11 +1186,13 @@ async function mirarYa(){
   el.innerHTML=xs.length?`<b>${esc(P)} ya tiene ${xs.length} pendiente(s).</b> Revisa que no esté ya anotado:<br>`+xs.slice(0,12).map(x=>`· ${esc(x.descripcion)} <small>(${esc(x.especialidad||'')}${x.estado==='EN_ORDEN'?', en orden':''})</small>`).join('<br>')
     :`${esc(P)} no tiene pendientes abiertos${esAdm()?'':' de tu especialidad'}.`;
 }
-function ponerStock(si){
-  S.rg.stock=si; document.querySelectorAll('#rgUni [data-uni]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.uni==='0')===si)));
+function ponerSin(v){
+  S.rg.sin=v||''; document.querySelectorAll('#rgUni [data-uni]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.uni===S.rg.sin)));
   const pl=$('rgPlaca'); if(!pl) return;
-  pl.value=si?STOCK:(pl.value===STOCK?'':pl.value); pl.readOnly=si; pl.closest('div').hidden=si;
-  const d=$('rgDesc'); if(d) d.placeholder=si?'Qué se hizo y en qué pieza. Por ejemplo: pintura de 2 puertas de stock':'';
+  pl.value=S.rg.sin||(SIN_PLACA.includes(pl.value)?'':pl.value); pl.readOnly=!!S.rg.sin; pl.closest('div').hidden=!!S.rg.sin;
+  const d=$('rgDesc'); if(d) d.placeholder=S.rg.sin===STOCK?'Qué se hizo y en qué pieza. Por ejemplo: pintura de 2 puertas de stock'
+    :S.rg.sin===BASE?(S.rg.tipo==='PENDIENTE'?'Qué hay que hacer en la base. Por ejemplo: soldar la reja del almacén':'Qué se hizo en la base. Por ejemplo: soldé la reja del almacén'):'';
+  const ya=$('rgYa'); if(ya&&S.rg.sin) ya.hidden=true;
 }
 function pintarFotosReg(){
   const el=$('rgFotos'); if(!el) return;
@@ -1037,7 +1201,7 @@ function pintarFotosReg(){
 $('rgBody').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||!S.rg) return;
   if(b.dataset.qr!==undefined){ S.rg.files.splice(+b.dataset.qr,1); pintarFotosReg(); return; }
-  if(b.dataset.uni!==undefined){ ponerStock(b.dataset.uni==='0'); return; }
+  if(b.dataset.uni!==undefined){ ponerSin(b.dataset.uni); return; }
   if(b.dataset.rc){ S.rg.crit=+b.dataset.rc; document.querySelectorAll('#rgCrit [data-rc]').forEach(x=>x.setAttribute('aria-pressed',x===b)); return; }
   if(b.dataset.solo!==undefined){ S.rg.acomp=b.dataset.solo==='0'; if(!S.rg.acomp) S.rg.con=[]; }
   else if(b.dataset.con){ const n=b.dataset.con, i=S.rg.con.indexOf(n); i<0?S.rg.con.push(n):S.rg.con.splice(i,1); }
@@ -1050,7 +1214,7 @@ $('fReg').onsubmit = async e => {
   const v=id=>($(id)&&$(id).value||'').trim();
   const placa=sinT(v('rgPlaca')).replace(/\s+/g,'');
   if(!placa) return err.textContent='Escribe la placa.';
-  if(placa!==STOCK && Object.keys(S.flota).length && !(placa in S.flota)) return err.textContent='Esa placa no está en la flota. Revísala.';
+  if(!SIN_PLACA.includes(placa) && Object.keys(S.flota).length && !(placa in S.flota)) return err.textContent='Esa placa no está en la flota. Revísala.';
   const ub={T:'TRACTO',C:'CARRETA'}[S.flota[placa]]||'';
   let q;
   if(t==='ESTADIA') q=sb.from('estadias').upsert({placa, desde:v('rgDesde')||hoyISO(), nota:v('rgNota'), activo:true});
@@ -1405,7 +1569,14 @@ document.addEventListener('click',e=>{
                          const a=$('o-'+b.dataset.ir); if(a) a.scrollIntoView({block:'start'}); }
   else if(b.dataset.esp){ S.esp=b.dataset.esp; pintarOrdenes(); }
   else if(b.dataset.sem!==undefined && b.classList.contains('chip')){ S.semAce=b.dataset.sem; pintarAceite(); }
-  else if(b.dataset.hist!==undefined){ S.histTodos=b.dataset.hist==='1'; pintarHist(); }
+  else if(b.dataset.hist!==undefined){ S.histReal=b.dataset.hist==='2'; S.histTodos=b.dataset.hist==='1'; pintarHist(); }
+  else if(b.dataset.rop!==undefined){ S.rOp=b.dataset.rop; S.rTope=60; pintarHist(); }
+  else if(b.dataset.rcat!==undefined){ S.rCat=b.dataset.rcat; S.rTope=60; pintarHist(); }
+  else if(b.dataset.rper!==undefined){ S.rPer=+b.dataset.rper; S.rTope=60; pintarHist(); }
+  else if(b.dataset.rord!==undefined){ S.rOrd=b.dataset.rord; pintarHist(); }
+  else if(b.dataset.rfoto!==undefined){ S.rFoto=!S.rFoto; S.rTope=60; pintarHist(); }
+  else if(b.id==='rMas'){ S.rTope=(S.rTope||60)+60; pintarHist(); }
+  else if(b.dataset.rinf) informeReal(b.dataset.rinf, !!b.dataset.rcomp, b);
   else if(b.dataset.htec!==undefined){ S.histTec=b.dataset.htec; pintarHist(); }
   else if(b.id==='verCerr'){ S.verCerradas=!S.verCerradas; pintarOrdenes(); }
   else if(b.dataset.c) abrir(b.dataset.c);
@@ -1777,7 +1948,7 @@ async function cargarPub(clave){
   S.pubs[clave]={...(c||{}),cargando:true};
   const r=await sb.from('publicaciones').select('datos,actualizado').eq('clave',clave).maybeSingle();
   S.pubs[clave]={datos:(r.data&&r.data.datos)||null, act:r.data&&r.data.actualizado, al:Date.now(), err:!!r.error};
-  if(S.tab==='pend') pintarPend();
+  if(S.tab==='pend') pintarPend(); else if(S.tab==='hist' && clave==='realizados') pintarHist();
 }
 const ESP_NOM = c => CAT[c] || (c ? c.charAt(0)+c.slice(1).toLowerCase() : 'Sin categoría');
 function pintarHistorial(){
