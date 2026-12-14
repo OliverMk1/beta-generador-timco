@@ -433,7 +433,7 @@ const ERRORES = {
   PENDIENTE_NO_DISPONIBLE:'Algún trabajo ya entró en otra orden mientras elegías. Vuelve a elegir la placa.',
   FALTA_PLACA:'Escribe la placa.', FALTA_ESPECIALIDAD:'Elige la especialidad.',
   FALTA_PRECIO:'Escribe el precio.', NO_SE_PUEDE:'Esa cotización ya cambió de estado. Actualiza la lista.',
-  DEMASIADAS_FOTOS:'Son demasiadas fotos (máximo 6).'
+  DEMASIADAS_FOTOS:'Son demasiadas fotos (máximo 20; en cotizaciones, 6).', FALTA_TRABAJO:'Escribe qué se hizo en el auxilio.'
 };
 const S = { ord:[], trab:[], tec:{}, me:null, uid:null, plan:null, ace:null, esp:'TODAS', verCerradas:false,
             open:new Set(), sheet:null, urls:{}, tab:'plan', bOrd:'', semAce:'', bAce:'', histTodos:false, cola:[],
@@ -561,7 +561,7 @@ async function cargar(){
 }
 async function firmarFotos(){
   const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])])
-    .concat((S.cot||[]).flatMap(c=>c.fotos||[])).concat(S.reg.filter(r=>r.tipo==='REALIZADO').flatMap(r=>r.fotos||[])).filter(p=>p&&!S.urls[p]))];
+    .concat((S.cot||[]).flatMap(c=>c.fotos||[])).concat(S.reg.filter(r=>r.tipo==='REALIZADO'||r.tipo==='AUXILIO').flatMap(r=>r.fotos||[])).filter(p=>p&&!S.urls[p]))];
   if(!faltan.length) return;
   try{ const { data } = await sb.storage.from('evidencias').createSignedUrls(faltan, 3600);
     (data||[]).forEach(d=>{ if(d.signedUrl) S.urls[d.path]=d.signedUrl; }); }catch(_){}
@@ -923,6 +923,11 @@ function pintarHist(){
       <span>${esc(dia(r.fecha))}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}${r.orden_id?`<span>${esc(r.orden_id)}</span>`:''}${(r.fotos||[]).length?`<span>${r.fotos.length} foto(s)</span>`:''}
       <span>${r.aplicado_en?'Ya está en la base':'Pasa a la base en la próxima vuelta'}</span></span></div></div>`).join('')+`</div>`;
   }
+  if(!todos){ if(!S.misPendAl||Date.now()-S.misPendAl>60000) cargarMisPend();
+    const mp=S.misPend||[];
+    if(mp.length) h+=`<h2 class="sec">Pendientes que añadí (${mp.length})</h2><div class="orden">`+mp.map(x=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.placa))}</span><div class="ib">
+      <span class="desc">${esc(x.descripcion)}</span><span class="meta"><span>${esc(x.especialidad)}</span><span>Prioridad ${esc(NIVEL(x.criticidad))}</span><span>${esc(dia(x.primer_reporte))}</span>${(x.fotos||[]).length?`<span>${x.fotos.length} foto(s)</span>`:''}${x.estado==='EN_ORDEN'?'<span class="pill o-GENERADA">Ya en una orden</span>':''}${x.editado_por_nombre?`<span>Editado por ${esc(x.editado_por_nombre)}</span>`:''}</span>
+      ${x.estado==='ABIERTO'?`<div><button class="btn sm" data-edp="${esc(x.id)}">✏️ Editar</button></div>`:''}</div></div>`).join('')+`</div>`; }
   if(colaMia.length) h+=`<h2 class="sec">Por enviar (${colaMia.length})</h2><div class="list"><div class="orden">`+colaMia.map(t=>item(t,enCola.get(t.id))).join('')+`</div></div>`;
   if(!ts.length){ el.innerHTML=h+`<div class="empty"><b>${todos?'Sin cierres con ese filtro':'Todavía no hay cierres'}</b>${todos?'':'Lo que cierres desde aquí queda en tu historial.'}</div>`; return; }
   let ult='', html='';
@@ -1094,6 +1099,76 @@ async function informeReal(placa, compartir, btn){
   finally{ if(btn){ btn.disabled=false; btn.textContent=txt; } }
 }
 
+// ---------- 2.90 · Editar pendientes añadidos y cerrar auxilios con lo hecho ----------
+const NIVEL = c => c>=8?'Alta':c>=5?'Media':'Baja';
+async function cargarMisPend(){
+  S.misPendAl=Date.now();
+  let r=await sb.from('pendientes').select('id,placa,especialidad,descripcion,criticidad,primer_reporte,estado,fotos,editado_por_nombre').eq('creado_por',S.uid).eq('origen','celular').in('estado',['ABIERTO','EN_ORDEN']).order('id',{ascending:false}).limit(60);
+  if(r.error) return;
+  S.misPend=r.data||[]; if(S.tab==='hist'&&!S.histReal) pintarHist();
+}
+function hojaSimple(titulo, cuerpo, ok){
+  let sh=$('shX'); if(!sh){ sh=document.createElement('div'); sh.id='shX'; document.body.appendChild(sh); }
+  sh.innerHTML=`<div class="sheet-bg" data-xc="1"></div><div class="sheet" role="dialog" aria-modal="true"><form class="wrap frm" id="fX"><h3>${esc(titulo)}</h3>${cuerpo}
+    <div class="err" id="xErr" role="alert"></div><div class="actions"><button class="btn" type="button" data-xc="1">Cancelar</button><button class="btn primary" type="submit" id="xOk">Guardar</button></div></form></div>`;
+  sh.hidden=false; S.x={files:[]};
+  sh.querySelectorAll('[data-xc]').forEach(b=>b.onclick=()=>{ sh.hidden=true; });
+  const fotos=()=>{ const el=$('xFotos'); if(el) el.innerHTML=S.x.files.map((f,i)=>`<span class="ft"><img src="${URL.createObjectURL(f)}" alt="Foto ${i+1}"><button type="button" data-xq="${i}" aria-label="Quitar foto">×</button></span>`).join('')+(S.x.files.length?` <span class="meta">${S.x.files.length} de ${S.x.max||MAX_FOTOS}</span>`:''); };
+  sh.querySelectorAll('input[type=file]').forEach(i=>i.onchange=e=>{ S.x.files=S.x.files.concat([...e.target.files]).slice(0,S.x.max||MAX_FOTOS); e.target.value=''; fotos(); });
+  sh.onclick=e=>{ const b=e.target.closest('[data-xq]'); if(b){ S.x.files.splice(+b.dataset.xq,1); fotos(); } const c=e.target.closest('[data-xrc]'); if(c){ S.x.crit=+c.dataset.xrc; sh.querySelectorAll('[data-xrc]').forEach(x=>x.setAttribute('aria-pressed',x===c)); } };
+  $('fX').onsubmit=async e=>{ e.preventDefault(); $('xErr').textContent=''; $('xOk').disabled=true;
+    try{ await ok(); sh.hidden=true; }catch(er){ $('xErr').textContent=esRed(er)?'Sin señal: inténtalo de nuevo.':(ERRORES[codigoDe(er)]||('No se pudo: '+(er.message||er))); }
+    finally{ $('xOk').disabled=false; } };
+}
+const CAMPO_FOTOS = (lb) => `<div><label class="lb">${lb}</label><div class="foto" id="xFotos"></div>
+  <div class="fbtns"><label class="btn sm">Tomar foto<input type="file" accept="image/*" capture="environment" hidden></label><label class="btn sm">Elegir de la galería<input type="file" accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple hidden></label></div></div>`;
+async function subirFotosX(base){
+  if(!S.x.files.length) return [];
+  if(!navigator.onLine) throw new Error('Failed: sin señal');
+  const blobs=await comprimirTodas(S.x.files, $('xOk')), rutas=blobs.map((_,i)=>`${base}_${i+1}.jpg`);
+  $('xOk').textContent='Subiendo fotos…';
+  for(const [i,b] of blobs.entries()) await subirFoto(rutas[i], b);
+  return rutas;
+}
+function abrirEditarPend(id){
+  const x=(S.pend||[]).concat(S.misPend||[]).find(p=>p.id===id); if(!x) return toast('Actualiza la lista e inténtalo de nuevo.');
+  const cat=Object.entries(CAT).find(([k,v])=>sinT(v)===sinT(x.especialidad)||k===sinT(x.especialidad)); const ck=cat?cat[0]:'';
+  const libres=MAX_FOTOS-(x.fotos||[]).length;
+  hojaSimple('Editar pendiente · '+vePlaca(x.placa), `<div><label class="lb" for="xDesc">Qué hay que hacer</label><textarea id="xDesc" required>${esc(x.descripcion)}</textarea></div>
+    <div><label class="lb" for="xCat">Especialidad</label><select id="xCat">${Object.entries(CAT).map(([k,v])=>`<option value="${k}"${k===ck?' selected':''}>${v}</option>`).join('')}</select></div>
+    <div><label class="lb">Prioridad</label><div class="chips">${PRIOS().map(([n,t])=>`<button type="button" class="chip" data-xrc="${n}" aria-pressed="${(esAdm()?n===x.criticidad:NIVEL(n)===NIVEL(x.criticidad))}">${t}</button>`).join('')}</div></div>
+    ${libres>0?CAMPO_FOTOS(`Agregar fotos (tiene ${(x.fotos||[]).length}; hasta ${MAX_FOTOS})`):''}`, async()=>{
+      const d=$('xDesc').value.trim(); if(!d) throw new Error('FALTA_DESCRIPCION');
+      S.x.max=libres;
+      const fotos=await subirFotosX(`registros/${S.uid}/${Date.now()}`);
+      const r=await sb.rpc('editar_pendiente',{p_id:id, p_descripcion:d, p_especialidad:CAT[$('xCat').value]||$('xCat').value, p_criticidad:S.x.crit||x.criticidad, p_fotos_nuevas:fotos});
+      if(r.error) throw r.error;
+      toast('Pendiente actualizado.'); S.pendAl=0; cargarMisPend(); if(S.tab==='pend') cargarPend();
+    });
+  S.x.crit=x.criticidad; S.x.max=libres;
+}
+function abrirCierreAux(id, estado){
+  const r=S.reg.find(x=>x.id===id); if(!r) return;
+  if(estado==='CANCELADO'){
+    hojaSimple('Cancelar auxilio · '+r.placa, `<p class="sub">El auxilio de ${esc(r.placa)} («${esc(r.descripcion)}») queda cancelado y no entra al historial.</p>`, async()=>{
+      const q=await sb.rpc('cerrar_auxilio',{p_id:id, p_estado:'CANCELADO'}); if(q.error) throw q.error; toast('Auxilio cancelado.'); cargar(); });
+    return;
+  }
+  const adm=esAdm();
+  hojaSimple(`${estado==='ATENDIDO'?'Auxilio atendido':'Auxilio remolcado'} · ${r.placa}`, `<p class="sub" style="margin:0">Falla reportada: ${esc(r.descripcion)}</p>
+    <div><label class="lb" for="xTrab">¿Qué se hizo?</label><textarea id="xTrab" placeholder="Por ejemplo: cambié la manguera de aire y probé frenos"></textarea></div>
+    <div><label class="lb" for="xAt">Quién fue</label><input type="text" id="xAt" list="dlTec" autocomplete="off" value="${esc(r.atendio||(adm?'':(S.me||{}).nombre||''))}"></div>
+    ${CAMPO_FOTOS(adm?'Fotos (opcional para el administrador)':'Fotos (al menos una)')}`, async()=>{
+      const t=$('xTrab').value.trim();
+      if(!t&&!adm) throw new Error('FALTA_TRABAJO');
+      if(!S.x.files.length&&!adm) throw new Error('FALTA_FOTO');
+      const fotos=await subirFotosX(`auxilios/${id}/${Date.now()}`);
+      const q=await sb.rpc('cerrar_auxilio',{p_id:id, p_estado:estado, p_trabajo:t||null, p_fotos:fotos, p_atendio:$('xAt').value.trim()||null});
+      if(q.error) throw q.error;
+      toast(`Auxilio de ${r.placa} cerrado. Pasa a la base en la próxima vuelta.`); cargar();
+    });
+}
+
 // ---------- Auxilios, unidades en taller y lo que anota el administrador (2.56) ----------
 function pintarAux(){
   const el=$('pAux'), adm=esAdm();
@@ -1101,16 +1176,21 @@ function pintarAux(){
   let h='';
   if(adm) h+=`<div class="adm"><button class="btn primary" data-rg="REALIZADO">+ Trabajo realizado</button><button class="btn primary" data-rg="PENDIENTE">+ Nuevo pendiente</button>
     <button class="btn primary" data-rg="AUXILIO">+ Auxilio mecánico</button></div>`;
+  else h+=`<div class="adm"><button class="btn primary" data-rg="AUXILIO">+ Auxilio mecánico</button></div>`;
   const aux=S.reg.filter(r=>r.tipo==='AUXILIO');
   const act=aux.filter(r=>r.estado==='EN_CAMINO'||r.estado==='REGISTRADO'), res=aux.filter(r=>!act.includes(r));
   h+=`<h2 class="sec">Auxilios mecánicos</h2>`;
-  if(!aux.length) h+=`<div class="empty"><b>Sin auxilios</b>Los auxilios en ruta que registre el administrador aparecen aquí.</div>`;
+  if(!aux.length) h+=`<div class="empty"><b>Sin auxilios</b>Los auxilios en ruta aparecen aquí.</div>`;
   else h+=`<div class="list">`+[...act,...res].map(r=>`<article class="orden${act.includes(r)?' mia':''}"><div class="item" style="border-top:0">
       <span class="plate" style="align-self:start">${esc(r.placa)}</span><div class="ib">
       <span class="desc">${esc(r.descripcion)}</span>
-      <span class="meta"><span class="pill e-${esc(r.estado)}">${esc(AUXE[r.estado]||r.estado)}</span><span>${esc(dia(r.fecha))}${r.hora?' · '+esc(r.hora):''}</span>${r.lugar?`<span>${esc(r.lugar)}</span>`:''}${r.atendio?`<span>Fue: ${esc(r.atendio)}</span>`:''}</span>
+      <span class="meta"><span class="pill e-${esc(r.estado)}">${esc(AUXE[r.estado]||r.estado)}</span><span>${esc(dia(r.fecha))}${r.hora?' · '+esc(r.hora):''}</span>${r.lugar?`<span>${esc(r.lugar)}</span>`:''}${r.atendio?`<span>Fue: ${esc(r.atendio)}</span>`:''}${r.creado_por?`<span>Anotó ${esc(S.tec[r.creado_por]||'—')}</span>`:''}</span>
+      ${r.trabajo_hecho?`<span class="meta">✔ ${esc(r.trabajo_hecho)}</span>`:''}
+      ${miniaturas({foto_path:null,fotos:r.fotos||[]})}
       ${r.aplicado_en?`<span class="meta">Ya está en el historial de la unidad</span>`:''}
-      ${adm&&!r.aplicado_en?`<div class="chips">`+['EN_CAMINO','ATENDIDO','REMOLCADO','CANCELADO'].map(e=>`<button class="chip" data-ax="${esc(r.id)}" data-ae="${e}" aria-pressed="${r.estado===e}">${AUXE[e]}</button>`).join('')+`</div>`:''}
+      ${act.includes(r)&&!r.aplicado_en?`<div class="chips"><button class="chip" data-axc="${esc(r.id)}" data-ae="ATENDIDO">✅ Atendido</button><button class="chip" data-axc="${esc(r.id)}" data-ae="REMOLCADO">🚛 Remolcado</button>`
+        +(adm&&r.estado!=='EN_CAMINO'?`<button class="chip" data-ax="${esc(r.id)}" data-ae="EN_CAMINO">En camino</button>`:'')
+        +((adm||r.creado_por===S.uid)?`<button class="chip" data-axc="${esc(r.id)}" data-ae="CANCELADO">Cancelar</button>`:'')+`</div>`:''}
     </div></div></article>`).join('')+`</div>`;
   const est=[...S.est].sort((a,b)=>String(a.desde).localeCompare(String(b.desde)));
   h+=`<h2 class="sec">Unidades en taller (${est.length})</h2>`;
@@ -1127,6 +1207,8 @@ function pintarAux(){
   el.innerHTML=h;
 }
 const TIT = {REALIZADO:'Trabajo realizado', PENDIENTE:'Nuevo pendiente', AUXILIO:'Auxilio mecánico', ESTADIA:'Marcar en taller', COTIZACION:'Nueva cotización'};
+// 2.90: el técnico elige Baja / Media / Alta; el administrador, el número
+const PRIOS = () => esAdm() ? [[3,'3'],[5,'5'],[8,'8'],[10,'10']] : [[3,'Baja'],[5,'Media'],[8,'Alta']];
 const STOCK='STOCK';   // 2.72: trabajos sin unidad (puertas, piezas de stock)
 const BASE='BASE';     // 2.87: trabajos y pendientes para la base (sin placa), p. ej. los de infraestructura
 const SIN_PLACA=[STOCK,BASE];
@@ -1152,15 +1234,16 @@ function abrirReg(tipo, placa, orden){
   if(tipo==='ESTADIA') b+=pl+`<div><label class="lb" for="rgDesde">Está en el taller desde</label><input type="date" id="rgDesde" value="${hoyISO()}" max="${hoyISO()}"></div>
       <div><label class="lb" for="rgNota">Nota (opcional)</label><input type="text" id="rgNota" placeholder="Por ejemplo: espera repuesto"></div>`;
   else if(tipo==='AUXILIO') b+=pl+`<div><label class="lb" for="rgLugar">Lugar</label><input type="text" id="rgLugar" placeholder="Por ejemplo: Km 45 Panamericana Sur" required></div>
-      <div><label class="lb" for="rgDesc">Qué pasó</label><textarea id="rgDesc" required></textarea></div>
+      <div><label class="lb" for="rgDesc">Qué falla reportan</label><textarea id="rgDesc" required placeholder="Por ejemplo: se quedó sin aire en el km 45"></textarea></div>
       <div class="dos"><div><label class="lb" for="rgFecha">Fecha</label><input type="date" id="rgFecha" value="${hoyISO()}"></div><div><label class="lb" for="rgHora">Hora</label><input type="time" id="rgHora"></div></div>
-      <div><label class="lb" for="rgAt">Quién fue</label><input type="text" id="rgAt" list="dlTec" autocomplete="off"></div>
-      <div><label class="lb" for="rgEst">Estado</label><select id="rgEst"><option value="EN_CAMINO">En camino</option><option value="ATENDIDO">Atendido</option><option value="REMOLCADO">Remolcado</option></select></div>`;
+      <div><label class="lb" for="rgAt">Quién va</label><input type="text" id="rgAt" list="dlTec" autocomplete="off" value="${esAdm()?'':esc((S.me||{}).nombre||'')}"></div>
+      ${esAdm()?`<div><label class="lb" for="rgEst">Estado</label><select id="rgEst"><option value="EN_CAMINO">En camino</option><option value="ATENDIDO">Atendido</option><option value="REMOLCADO">Remolcado</option></select></div>`
+        :`<input type="hidden" id="rgEst" value="EN_CAMINO"><p class="sub" style="margin:0">Queda «en camino». Al terminar, pulsa «Atendido» y escribe qué hiciste, con foto.</p>`}`;
   else if(tipo!=='COTIZACION') b+=pl+`<div><label class="lb" for="rgCat">Especialidad</label><select id="rgCat">${catOpts}</select></div>
       <div><label class="lb" for="rgDesc">${tipo==='REALIZADO'?'Qué se hizo':'Qué hay que hacer'}</label><textarea id="rgDesc" required></textarea></div>
       ${tipo==='PENDIENTE'&&!orden?`<div id="rgYa" class="note" hidden style="margin:0"></div>
-      <div><label class="lb">Prioridad</label><div class="chips" id="rgCrit">${[3,5,8,10].map(n=>`<button type="button" class="chip" data-rc="${n}" aria-pressed="${n===5}">${n}</button>`).join('')}</div>
-        <span class="meta">10: no puede salir así (frenos, dirección, luces) · 8: urgente · 5: normal · 3: puede esperar</span></div>
+      <div><label class="lb">Prioridad</label><div class="chips" id="rgCrit">${PRIOS().map(([n,t])=>`<button type="button" class="chip" data-rc="${n}" aria-pressed="${n===5}">${t}</button>`).join('')}</div>
+        <span class="meta">${esAdm()?'10: no puede salir así (frenos, dirección, luces) · 8: urgente · 5: normal · 3: puede esperar':'Alta: urgente · Media: normal · Baja: puede esperar'}</span></div>
       <div><label class="lb" for="rgCod">Código del checklist (opcional)</label><input type="text" id="rgCod" inputmode="numeric" maxlength="40" placeholder="Si viene de un checklist, por ejemplo 2611150700"></div>`:''}
       <div class="dos"><div><label class="lb" for="rgFecha">${tipo==='REALIZADO'?'Fecha en que se hizo':'Fecha del reporte'}</label><input type="date" id="rgFecha" value="${hoyISO()}" max="${hoyISO()}"></div>
       ${tipo==='REALIZADO'?`<div><label class="lb" for="rgAt">Quién lo hizo</label><input type="text" id="rgAt" list="dlTec" autocomplete="off" value="${esAdm()?'':esc((S.me||{}).nombre||'')}"></div>`:'<div></div>'}</div>
@@ -1170,7 +1253,7 @@ function abrirReg(tipo, placa, orden){
       <div><label class="lb">Fotos ${tipo==='REALIZADO'&&!esAdm()?'(al menos una)':'(opcional)'}</label><div class="foto" id="rgFotos"></div>
       <div class="fbtns"><label class="btn sm">Tomar foto<input type="file" id="rgCam" accept="image/*" capture="environment" hidden></label><label class="btn sm">Elegir de la galería<input type="file" id="rgFoto" accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp" multiple hidden></label></div></div>`;
   $('rgT').textContent=TIT[tipo]; $('rgBody').innerHTML=b; if(S.rg.sin) ponerSin(S.rg.sin); $('rgErr').textContent=''; $('rgOk').disabled=false; $('rgOk').textContent='Guardar'; $('shReg').hidden=false;
-  const alElegir=e=>{ S.rg.files=S.rg.files.concat([...e.target.files]).slice(0,MAX_FOTOS); e.target.value=''; pintarFotosReg(); };
+  const alElegir=e=>{ S.rg.files=S.rg.files.concat([...e.target.files]).slice(0,tipo==='COTIZACION'?6:MAX_FOTOS); e.target.value=''; pintarFotosReg(); };
   // 2.65: al escribir la placa se ve lo que ya tiene, para no anotarlo dos veces
   if(tipo==='PENDIENTE'&&!orden){ let tYa; const mira=()=>{ clearTimeout(tYa); tYa=setTimeout(mirarYa,350); }; $('rgPlaca').addEventListener('input',mira); if(placa) mirarYa(); }
   for(const id of ['rgFoto','rgCam']){ const inp=$(id); if(inp) inp.onchange=alElegir; }
@@ -1563,7 +1646,9 @@ document.addEventListener('click',e=>{
   else if(b.dataset.rg) abrirReg(b.dataset.rg);
   else if(b.dataset.rgt){ const pl=$('rgPlaca').value; abrirReg(b.dataset.rgt, pl, S.rg&&S.rg.orden); }
   else if(b.dataset.ra) abrirAgregar(b.dataset.ra, b.dataset.rp, b.dataset.re);
+  else if(b.dataset.axc) abrirCierreAux(b.dataset.axc, b.dataset.ae);
   else if(b.dataset.ax) cambiarAux(b.dataset.ax, b.dataset.ae);
+  else if(b.dataset.edp) abrirEditarPend(b.dataset.edp);
   else if(b.dataset.sal) salioDelTaller(b.dataset.sal);
   else if(b.dataset.ir){ S.open.add(b.dataset.ir); S.bOrd=''; $('bOrd').value=''; S.esp='TODAS'; irA('ord');
                          const a=$('o-'+b.dataset.ir); if(a) a.scrollIntoView({block:'start'}); }
@@ -1640,7 +1725,7 @@ $('finBox').addEventListener('click',e=>{
   pintarCon(S.sheet,'#finBox','#conBox');
 });
 // 2.57: una o más fotos (hasta 6). Cada toque de «+ Agregar foto» suma; la × quita.
-const MAX_FOTOS = 6;
+const MAX_FOTOS = 20;   // 2.90: trabajos complejos (1 principal + 19)
 function pintarFotos(){
   const fs=(S.sheet&&S.sheet.files)||[];
   if(S.sheet) S.sheet.file=fs[0]||null;
@@ -1988,7 +2073,8 @@ function pintarAlertas(){
       <span class="meta"><span>${esc(a.t)}</span>${a.de?`<span>${a.v} de ${a.de} checklists</span>`:''}${a.f?`<span>desde ${esc(dia(a.f))}</span>`:''}${a.k?`<span>Checklist ${esc(a.k)}</span>`:''}</span></div></div>`).join('')+`</div>`;
 }
 async function cargarPend(){
-  let r=await todo(()=>sb.from('pendientes').select('id,placa,unidad,especialidad,descripcion,criticidad,primer_reporte,estado,codigo,origen,creado_por_nombre,traido_en').in('estado',['ABIERTO','EN_ORDEN']).order('id'));
+  let r=await todo(()=>sb.from('pendientes').select('id,placa,unidad,especialidad,descripcion,criticidad,primer_reporte,estado,codigo,origen,creado_por_nombre,traido_en,fotos,editado_por_nombre').in('estado',['ABIERTO','EN_ORDEN']).order('id'));
+  if(r.error) r=await todo(()=>sb.from('pendientes').select('id,placa,unidad,especialidad,descripcion,criticidad,primer_reporte,estado,codigo,origen,creado_por_nombre,traido_en').in('estado',['ABIERTO','EN_ORDEN']).order('id'));
   if(r.error) r=await todo(()=>sb.from('pendientes').select('id,placa,unidad,especialidad,descripcion,criticidad,primer_reporte,estado').in('estado',['ABIERTO','EN_ORDEN']).order('id'));
   if(r.error){ if(!S.pend) $('pLista').innerHTML='<div class="empty"><b>No se pudieron traer los pendientes</b>Revisa la señal.</div>'; return; }
   S.pend=r.data||[]; S.pendAl=Date.now(); if(S.tab==='pend') pintarPend(); else if(S.tab==='ord') pintarOrdenes();
@@ -2021,7 +2107,8 @@ function pintarPend(){
       <span class="plate">${esc(g.pl)}</span><span class="ot"><b>${g.xs.length} pendiente(s)</b><small>${ti} · ${g.libres} sin orden${S.pEsp==='TODAS'?' · '+esc([...new Set(g.xs.map(x=>x.especialidad))].join(', ')):''}</small></span>
       <span class="crit ${critCls(g.k)}">${g.k}</span></button>
       ${op?g.xs.map(x=>`<div class="item"><span class="crit ${critCls(x.criticidad)}">${x.criticidad}</span><div class="ib"><span class="desc">${esc(x.descripcion)}</span>
-        <span class="meta"><span>${esc(x.especialidad)}</span><span>Desde ${esc(dia(x.primer_reporte))} · ${diasDesde(x.primer_reporte)} días</span>${x.creado_por_nombre?`<span>Añadido por ${esc(x.creado_por_nombre)}${x.traido_en?'':' · aún no en la PC'}</span>`:''}${x.codigo&&x.origen==='celular'?`<span>Checklist ${esc(x.codigo)}</span>`:''}${x.estado==='EN_ORDEN'?`<span class="pill o-GENERADA">En ${esc(enOrden[x.id]||'orden')}</span>`:''}</span></div></div>`).join('')
+        <span class="meta"><span>${esc(x.especialidad)}</span><span>Desde ${esc(dia(x.primer_reporte))} · ${diasDesde(x.primer_reporte)} días</span>${x.creado_por_nombre?`<span>Añadido por ${esc(x.creado_por_nombre)}${x.traido_en?'':' · aún no en la PC'}</span>`:''}${x.codigo&&x.origen==='celular'?`<span>Checklist ${esc(x.codigo)}</span>`:''}${x.estado==='EN_ORDEN'?`<span class="pill o-GENERADA">En ${esc(enOrden[x.id]||'orden')}</span>`:''}${x.editado_por_nombre?`<span>Editado por ${esc(x.editado_por_nombre)}</span>`:''}</span>
+        ${x.estado==='ABIERTO'&&x.origen==='celular'?`<div><button class="btn sm" data-edp="${esc(x.id)}">✏️ Editar</button></div>`:''}</div></div>`).join('')
         +(g.libres?`<div class="item"><span></span><div><button class="btn primary sm" data-pg="${esc(g.pl)}" data-pg-esp="${esc(S.pEsp==='TODAS'?'':S.pEsp)}">Generar orden de ${esc(g.pl)}</button></div></div>`:''):''}</article>`; }).join('');
 }
 $('bPend').addEventListener('input',e=>{ S.bPend=e.target.value; pintarPend(); });
