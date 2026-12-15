@@ -439,7 +439,8 @@ const ERRORES = {
   FALTA_GALONES:'Escribe cuántos galones de aceite de motor se usaron.', FALTA_SISTEMA:'Marca qué se cambió: motor, caja o corona.',
   TIPO_INVALIDO:'Elige el tipo de mantenimiento (S, M o L).', YA_EN_VALIDACION:'Esta unidad ya tiene un preventivo esperando validación. Actualiza la lista.',
   RECIENTE:'Esta unidad ya tuvo un preventivo validado hace menos de 15 días. Escribe por qué se repite.',
-  FECHA_FUTURA:'La fecha no puede ser futura.', FECHA_INVALIDA:'La fecha es de hace más de 30 días.'
+  FECHA_FUTURA:'La fecha no puede ser futura.', FECHA_INVALIDA:'La fecha es de hace más de 30 días.',
+  FALTA_PEND_PREV:'Escribe el pendiente que encontraste (o marca «No»).', PEND_PREV_FALLO:'El preventivo ya se envió, pero un pendiente no se guardó. Pulsa Guardar otra vez (no se duplica).'
 };
 const S = { ord:[], trab:[], tec:{}, me:null, uid:null, plan:null, ace:null, esp:'TODAS', verCerradas:false,
             open:new Set(), sheet:null, urls:{}, tab:'plan', bOrd:'', semAce:'', bAce:'', histTodos:false, cola:[],
@@ -908,11 +909,15 @@ function pintarHist(){
   let anot=todos?S.reg.filter(r=>r.tipo==='REALIZADO'&&r.creado_por):[];
   const cuenta={}; if(todos){ ts.forEach(t=>cuenta[t.cerrado_por]=(cuenta[t.cerrado_por]||0)+1); anot.forEach(r=>cuenta[r.creado_por]=(cuenta[r.creado_por]||0)+1); }
   if(tecF!=='TODOS'){ ts=ts.filter(t=>t.cerrado_por===tecF); anot=anot.filter(r=>r.creado_por===tecF); }
+  // 2.91: por fecha (hoy, 7 días, 30 días, todo o un día exacto) y en el orden que se elija
+  if(todos){ ts=ts.filter(t=>enFechaHist(String(t.cerrado_en||'').slice(0,10))); anot=anot.filter(r=>enFechaHist(String(r.fecha||'').slice(0,10))); }
+  const asc=todos&&S.hOrd==='ant';
   if(bH){ const pl=t=>(S.ord.find(x=>x.id===t.orden_id)||{}).placa||'';
     ts=ts.filter(t=>sinT(pl(t)).includes(bH)||sinT(t.descripcion).includes(bH)||sinT(t.orden_id).includes(bH));
     anot=anot.filter(r=>sinT(r.placa).includes(bH)||sinT(r.descripcion).includes(bH)); }
   const colaMia=S.trab.filter(t=>enCola.has(t.id));
-  ts.sort((a,b)=>String(b.cerrado_en).localeCompare(String(a.cerrado_en)));
+  ts.sort((a,b)=>asc?String(a.cerrado_en).localeCompare(String(b.cerrado_en)):String(b.cerrado_en).localeCompare(String(a.cerrado_en)));
+  anot.sort((a,b)=>asc?String(a.fecha).localeCompare(String(b.fecha)):String(b.fecha).localeCompare(String(a.fecha)));
   const hechos=ts.filter(t=>t.estado==='HECHO').length;
   let h=`<h2 class="sec">${adm&&S.histTodos?'Trabajos de todos':'Mis trabajos'}</h2><p class="sub">${ts.length} cierres · ${hechos} hechos. Las fotos de órdenes ya cerradas quedan guardadas en la PC del taller.</p>`;
   if(adm) h+=chipsHist();
@@ -920,7 +925,9 @@ function pintarHist(){
     const tecs=Object.entries(cuenta).map(([id,n])=>[id,S.tec[id]||'Técnico',n]).sort((a,b)=>a[1].localeCompare(b[1]));
     h+=`<div class="chips" id="hTec" style="flex-wrap:wrap;margin-top:8px"><button class="chip" data-htec="TODOS" aria-pressed="${tecF==='TODOS'}">Todos</button>`
       +tecs.map(([id,n,c])=>`<button class="chip" data-htec="${esc(id)}" aria-pressed="${tecF===id}">${esc(n)} · ${c}</button>`).join('')+`</div>
-      <input type="search" class="buscar" id="bHist" placeholder="Buscar placa, orden o trabajo" aria-label="Buscar placa, orden o trabajo" value="${esc(S.bHist||'')}" style="margin-top:8px">`;
+      <input type="search" class="buscar" id="bHist" placeholder="Buscar placa, orden o trabajo" aria-label="Buscar placa, orden o trabajo" value="${esc(S.bHist||'')}" style="margin-top:8px">
+      ${barraFecha('h', S.hPer, S.hDia, S.hOrd, [['hoy','Hoy'],['7','7 días'],['30','30 días'],['todo','Todo']])}
+      <div class="note" style="margin-top:8px">${ts.length+anot.length} trabajo(s)${tecF!=='TODOS'?' de '+esc(S.tec[tecF]||'')+'':''} · ${esc(textoFiltroFecha(S.hPer,S.hDia))} · ${asc?'del más antiguo al más reciente':'del más reciente al más antiguo'}</div>`;
     if(anot.length) h+=`<h2 class="sec">Trabajos anotados por su cuenta (${anot.length})</h2><div class="orden">`+anot.slice(0,80).map(r=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(r.placa))}</span><div class="ib">
       <span class="desc">${esc(r.descripcion)}</span><span class="meta"><span class="pill e-HECHO">Hecho</span><span>${esc(dia(r.fecha))}</span><span>${esc(S.tec[r.creado_por]||r.atendio||'')}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}${r.orden_id?`<span>${esc(r.orden_id)}</span>`:''}</span>
       ${miniaturas({foto_path:null,fotos:r.fotos||[]})}</div></div>`).join('')+`</div>`;
@@ -957,6 +964,31 @@ function pintarHist(){
   el.innerHTML=h+html+`</div>`+(ts.length>300?`<p class="sub">Se muestran los 300 más recientes.</p>`:'');
 }
 
+// 2.91: filtro de fecha y orden, igual en «Trabajos de todos» y en «Trabajos realizados»
+S.hPer='todo'; S.hDia=''; S.hOrd='rec'; S.rDia='';
+function enFechaHist(d){
+  if(S.hDia) return d===S.hDia;
+  if(S.hPer==='hoy') return d===hoyISO();
+  if(S.hPer==='7'||S.hPer==='30') return d>=diasAtras(+S.hPer);
+  return true;
+}
+function textoFiltroFecha(per, diaSel){
+  if(diaSel) return dia(diaSel);
+  return {hoy:'hoy', '7':'últimos 7 días', '30':'últimos 30 días', todo:'todas las fechas', 7:'últimos 7 días', 30:'últimos 30 días', 60:'últimos 2 meses'}[per]||'';
+}
+function barraFecha(pre, per, diaSel, ord, opciones){
+  return `<div class="chips" style="flex-wrap:wrap;margin-top:8px;align-items:center" role="group" aria-label="Filtrar por fecha">`
+    +opciones.map(([k,t])=>`<button class="chip" data-${pre}per="${k}" aria-pressed="${!diaSel&&String(per)===String(k)}">${t}</button>`).join('')
+    +`<label class="chip" style="gap:6px;cursor:pointer" title="Elegir un día">📅<input type="date" id="${pre}Dia" value="${esc(diaSel||'')}" max="${hoyISO()}" aria-label="Elegir un día" style="border:0;background:transparent;color:inherit;font:inherit;padding:0;min-width:0;width:auto"></label>`
+    +(diaSel?`<button class="chip" data-${pre}dia0="1" aria-label="Quitar el día elegido">✕ Quitar día</button>`:'')
+    +`<button class="chip" data-${pre}ord="1" aria-pressed="false" aria-label="Cambiar el orden">${ord==='ant'?'↑ Más antiguos primero':'↓ Más recientes primero'}</button></div>`;
+}
+document.addEventListener('change',e=>{
+  const t=e.target; if(!t) return;
+  if(t.id==='hDia'){ S.hDia=t.value||''; pintarHist(); }
+  else if(t.id==='rDia'){ S.rDia=t.value||''; S.rTope=60; pintarHist(); }
+});
+
 // ---------- 2.87 · Trabajos realizados (últimos 2 meses) con fotos, para el administrador ----------
 // Los publica el Generador desde la base (clave «realizados»): lo hecho por todos, con las fotos de
 // antes (checklist) y de después (celular, encargos), y el informe en PDF de una placa.
@@ -968,7 +1000,7 @@ const diasAtras = n => { const d=new Date(hoyISO()+'T12:00:00'); d.setDate(d.get
 let tBR; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bReal'){ clearTimeout(tBR); const v=e.target.value; tBR=setTimeout(()=>{ S.rBus=v; S.rTope=60; pintarHist(); const i=$('bReal'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } },300); } });
 function filtrarReal(d){
   const b=sinT(S.rBus), desde=diasAtras(S.rPer);
-  let xs=d.filter(r=>String(r.f||'')>=desde&&(!b||sinT(r.p).includes(b)||sinT(r.x).includes(b)||sinT(r.d).includes(b)||sinT(r.a).includes(b)));
+  let xs=d.filter(r=>(S.rDia?String(r.f||'')===S.rDia:String(r.f||'')>=desde)&&(!b||sinT(r.p).includes(b)||sinT(r.x).includes(b)||sinT(r.d).includes(b)||sinT(r.a).includes(b)));
   if(S.rFoto) xs=xs.filter(r=>(r.fs||[]).length);
   return xs;
 }
@@ -998,9 +1030,8 @@ function pintarReal(el){
   const conF=vis.filter(r=>(r.fs||[]).length).length;
   h+=`<p class="sub">Lo hecho por todos en los últimos ${D.dias||60} días, con sus fotos${P.act?` · al ${esc(dia(P.act).replace(/\.$/,''))}`:''}.${D.faltan?` Faltan subir ${D.faltan} foto(s): llegan en las próximas vueltas del Generador.`:''}</p>
     <input type="search" class="buscar" id="bReal" placeholder="Buscar placa, trabajo u operador" aria-label="Buscar placa, trabajo u operador" value="${esc(S.rBus)}">
-    <div class="chips" style="flex-wrap:wrap;margin-top:8px">${[[7,'7 días'],[30,'30 días'],[60,'2 meses']].map(([n,t])=>`<button class="chip" data-rper="${n}" aria-pressed="${S.rPer===n}">${t}</button>`).join('')}
-      <button class="chip" data-rord="rec" aria-pressed="${S.rOrd==='rec'}">Más recientes</button><button class="chip" data-rord="ant" aria-pressed="${S.rOrd==='ant'}">Más antiguos</button>
-      <button class="chip" data-rfoto="1" aria-pressed="${S.rFoto}">📷 Solo con fotos</button></div>
+    ${barraFecha('r', S.rPer, S.rDia, S.rOrd, [[7,'7 días'],[30,'30 días'],[60,'2 meses']])}
+    <div class="chips" style="margin-top:6px"><button class="chip" data-rfoto="1" aria-pressed="${S.rFoto}">📷 Solo con fotos</button></div>
     <h2 class="sec" style="font-size:15px">Por operador</h2><div class="chips" style="flex-wrap:wrap"><button class="chip" data-rop="TODOS" aria-pressed="${S.rOp==='TODOS'}">Todos · ${base.length}</button>`
       +Object.entries(cOp).sort((a,b)=>b[1]-a[1]).map(([o,n])=>`<button class="chip" data-rop="${esc(o)}" aria-pressed="${S.rOp===o}">${esc(nomOp(o))} · ${n}</button>`).join('')+`</div>
     <h2 class="sec" style="font-size:15px">Por especialidad</h2><div class="chips" style="flex-wrap:wrap"><button class="chip" data-rcat="TODAS" aria-pressed="${S.rCat==='TODAS'}">Todas</button>`
@@ -1252,11 +1283,14 @@ function abrirPreventivo(placa){
     <div><label class="lb" for="pvKm">Kilometraje del tablero</label><input type="number" id="pvKm" inputmode="numeric" min="1" step="1">
       <label class="sub"><input type="checkbox" id="pvNm"> El tablero no marca</label><p class="sub" id="pvKe" style="margin:4px 0 0"></p></div>
     <div id="pvGaB" hidden><label class="lb" for="pvGa">Galones de aceite de motor</label><input type="number" id="pvGa" inputmode="decimal" min="0" step="0.5"><p class="sub" id="pvGe" style="margin:4px 0 0"></p></div>
-    <div><label class="lb">Foto del tablero (obligatoria)</label><div class="foto" id="pvTf"></div><div class="fbtns"><label class="btn sm">Tomar foto del tablero<input type="file" accept="image/*" capture="environment" id="pvTab" hidden></label></div></div>
+    <div><label class="lb">Foto del tablero (obligatoria)</label><div class="foto" id="pvTf"><span class="meta">Que se lea el kilometraje.</span></div>
+      <div class="fbtns"><label class="btn sm">📷 Tomar foto<input type="file" accept="image/*" capture="environment" id="pvTab" hidden></label><label class="btn sm">🖼️ Elegir de la galería<input type="file" accept="image/*,.jpg,.jpeg,.png,.heic,.heif,.webp" id="pvTabG" hidden></label></div></div>
     ${CAMPO_FOTOS('Otras fotos y evidencias (hasta 19)')}
     <div><label class="lb" for="pvDe">Detalles</label><textarea id="pvDe" placeholder="Lo que encontraste o hiciste además"></textarea></div>
-    <div id="pvRpB" hidden><label class="lb" for="pvRp">¿Por qué se repite el preventivo?</label><textarea id="pvRp"></textarea></div>
-    <p class="sub" style="margin:0">Si encontraste pendientes, después de guardar usa «+ Pendiente encontrado» en la unidad.</p>`;
+    <div id="pvPB"><label class="lb">¿Encontraste pendientes adicionales?</label>
+      <div class="chips"><button type="button" class="chip" data-pvsi="0" aria-pressed="true">No</button><button type="button" class="chip" data-pvsi="1" aria-pressed="false">Sí, agregarlos</button></div>
+      <div id="pvPends"></div><button type="button" class="btn sm" id="pvMasP" hidden>+ Otro pendiente</button></div>
+    <div id="pvRpB" hidden><label class="lb" for="pvRp">¿Por qué se repite el preventivo?</label><textarea id="pvRp"></textarea></div>`;
   hojaSimple('Finalizar preventivo'+(pl?' · '+pl:''), cuerpo, async()=>{
     const ok=$('xOk');
     try{
@@ -1267,18 +1301,30 @@ function abrirPreventivo(placa){
       const ga=$('pvGa').value===''?null:parseFloat($('pvGa').value); if(mo&&!(ga>0)) throw new Error('FALTA_GALONES');
       if(!S.x.tab) throw new Error('FALTA_FOTO_TABLERO');
       const fe=$('pvFe').value||hoyISO(); if(fe>hoyISO()) throw new Error('FECHA_FUTURA');
+      leerPendPrev(); const pends=S.x.pends.filter(x=>x.d.trim());
+      if(S.x.conPend){ if(!pends.length) throw new Error('FALTA_PEND_PREV');
+        if(pends.some(x=>!x.cat)) throw new Error('FALTA_ESPECIALIDAD'); }
       const base=`preventivos/${S.uid}/${S.x.t}`;
       if(!S.x.tabRuta){ if(!navigator.onLine) throw new Error('Failed: sin señal');
         const [bt]=await comprimirTodas([S.x.tab], ok); ok.textContent='Subiendo fotos…'; await subirFoto(base+'_tablero.jpg', bt); S.x.tabRuta=base+'_tablero.jpg'; }
       if(!S.x.rutas) S.x.rutas=await subirFotosX(base);
+      if(!S.x.prevOk){
       const q=await sb.rpc('finalizar_preventivo',{p_placa:placaF, p_tipo:tipo, p_motor:mo, p_caja:ca, p_corona:co, p_filtros:TIPOS_PREV[tipo].f,
         p_km:km, p_km_no_marca:nm, p_galones:mo?ga:null, p_fecha:fe, p_detalles:$('pvDe').value.trim(), p_fotos:S.x.rutas,
         p_foto_tablero:S.x.tabRuta, p_motivo_repetido:$('pvRp').value.trim()||null});
       if(q.error){ if(codigoDe(q.error)==='RECIENTE') $('pvRpB').hidden=false; throw q.error; }
-      toast(`Preventivo de ${placaF} enviado: queda en validación.`); cargar();
+      S.x.prevOk=true; }
+      // los pendientes encontrados: nacen vigentes, como «+ Nuevo pendiente» (si uno falla, el preventivo ya quedó)
+      let n=0;
+      if(S.x.conPend) for(const x of pends){ if(x.ok){ n++; continue; }
+        const r=await sb.rpc('crear_pendiente',{p_placa:placaF, p_unidad:x.ub, p_especialidad:CAT[x.cat]||x.cat, p_descripcion:x.d.trim(),
+          p_criticidad:x.crit||5, p_fecha:fe, p_codigo:null, p_fotos:[]});
+        if(r.error) throw new Error(esRed(r.error)?'Failed: sin señal':'PEND_PREV_FALLO');
+        x.ok=true; n++; }
+      toast(`Preventivo de ${placaF} enviado: queda en validación.${n?` ${n} pendiente(s) añadido(s).`:''}`); cargar(); if(n){ S.pendAl=0; cargarMisPend(); }
     } finally { ok.textContent='Guardar'; }
   });
-  S.x.max=19; S.x.tab=null; S.x.tabRuta=null; S.x.rutas=null; S.x.tipo=''; S.x.t=Date.now();
+  S.x.max=19; S.x.tab=null; S.x.tabRuta=null; S.x.rutas=null; S.x.tipo=''; S.x.t=Date.now(); S.x.prevOk=false; S.x.conPend=false; S.x.pends=[];
   const placaAct=()=>(pl||(($('pvPl')||{}).value||'')).trim().toUpperCase();
   const verKm=()=>{ const el=$('pvKe'), nm=$('pvNm').checked; $('pvKm').disabled=nm;
     const km=parseFloat($('pvKm').value), ke=kmEsperado(placaAct(), $('pvFe').value||hoyISO());
@@ -1297,9 +1343,34 @@ function abrirPreventivo(placa){
     $('pvTd').textContent=T.t; $('pvMo').checked=!!T.m; $('pvCa').checked=!!T.c; $('pvCo').checked=!!T.c; verMo(); });
   $('pvMo').onchange=verMo; $('pvNm').onchange=verKm; $('pvKm').oninput=verKm; $('pvFe').onchange=verKm; $('pvGa').oninput=verGa;
   if($('pvPl')) $('pvPl').oninput=verKm;
-  $('pvTab').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; S.x.tab=f; S.x.tabRuta=null;
-    $('pvTf').innerHTML=`<span class="ft"><img src="${URL.createObjectURL(f)}" alt="Foto del tablero"></span>`; };
+  const tablero=e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return; S.x.tab=f; S.x.tabRuta=null;
+    $('pvTf').innerHTML=`<span class="ft"><img src="${URL.createObjectURL(f)}" alt="Foto del tablero" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'✓ Foto lista'}))"></span><span class="meta">✓ Foto del tablero lista · ${esc((f.name||'foto').slice(0,30))}</span>`; };
+  $('pvTab').onchange=tablero; $('pvTabG').onchange=tablero;
+  const esp0=esAdm()?'':(misEsps()[0]||'');
+  const nuevaFila=()=>{ leerPendPrev(); S.x.pends.push({d:'', ub:'TRACTO', cat:esp0, crit:5}); pintarPendPrev(); const ts=document.querySelectorAll('#pvPends textarea'); if(ts.length) ts[ts.length-1].focus(); };
+  document.querySelectorAll('[data-pvsi]').forEach(b=>b.onclick=()=>{ S.x.conPend=b.dataset.pvsi==='1';
+    document.querySelectorAll('[data-pvsi]').forEach(x=>x.setAttribute('aria-pressed', x===b));
+    if(S.x.conPend&&!S.x.pends.length) nuevaFila(); else pintarPendPrev(); });
+  $('pvMasP').onclick=nuevaFila;
+  $('pvPends').onclick=e=>{ const t=e.target.closest('button'); if(!t) return; leerPendPrev();
+    const i=+t.dataset.pi, x=S.x.pends[i]; if(!x) return;
+    if(t.dataset.pub) x.ub=t.dataset.pub; else if(t.dataset.pcr) x.crit=+t.dataset.pcr; else if(t.dataset.pq!==undefined){ S.x.pends.splice(i,1); if(!S.x.pends.length){ S.x.conPend=false; document.querySelectorAll('[data-pvsi]').forEach(y=>y.setAttribute('aria-pressed', (y.dataset.pvsi==='0'))); } }
+    pintarPendPrev(); };
   verKm();
+}
+// pendientes encontrados en el preventivo: varios, cada uno con su unidad, especialidad y prioridad
+function leerPendPrev(){ (S.x.pends||[]).forEach((x,i)=>{ const d=$('pvPd'+i), c=$('pvPc'+i); if(d) x.d=d.value; if(c) x.cat=c.value; }); }
+function pintarPendPrev(){
+  const el=$('pvPends'); if(!el) return;
+  $('pvMasP').hidden=!S.x.conPend;
+  if(!S.x.conPend){ el.innerHTML=''; return; }
+  el.innerHTML=S.x.pends.map((x,i)=>`<div class="orden" style="padding:10px;margin-top:8px;display:grid;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>Pendiente ${i+1}</b>${x.ok?'<span class="pill e-HECHO">Guardado</span>':`<button type="button" class="btn sm" data-pi="${i}" data-pq="1" aria-label="Quitar pendiente ${i+1}">Quitar</button>`}</div>
+    <textarea id="pvPd${i}" placeholder="Qué hay que hacer. Ej.: muelle trasero con hoja rota" aria-label="Pendiente ${i+1}"${x.ok?' disabled':''}>${esc(x.d)}</textarea>
+    <div class="chips">${['TRACTO','CARRETA'].map(u=>`<button type="button" class="chip" data-pi="${i}" data-pub="${u}" aria-pressed="${x.ub===u}">${u==='TRACTO'?'Tracto':'Carreta'}</button>`).join('')}</div>
+    <select id="pvPc${i}" aria-label="Especialidad del pendiente ${i+1}"><option value="">Especialidad…</option>${Object.entries(CAT).map(([k,v])=>`<option value="${k}"${k===x.cat?' selected':''}>${v}</option>`).join('')}</select>
+    <div class="chips">${PRIOS().map(([n,t])=>`<button type="button" class="chip" data-pi="${i}" data-pcr="${n}" aria-pressed="${x.crit===n}">${esAdm()?'Prioridad '+t:t}</button>`).join('')}</div>
+  </div>`).join('');
 }
 async function validarPrev(id, aprobar, btn){
   const p=(S.prev||[]).find(x=>x.id===id); if(!p) return;
@@ -1809,8 +1880,12 @@ document.addEventListener('click',e=>{
   else if(b.dataset.hist!==undefined){ S.histReal=b.dataset.hist==='2'; S.histTodos=b.dataset.hist==='1'; pintarHist(); }
   else if(b.dataset.rop!==undefined){ S.rOp=b.dataset.rop; S.rTope=60; pintarHist(); }
   else if(b.dataset.rcat!==undefined){ S.rCat=b.dataset.rcat; S.rTope=60; pintarHist(); }
-  else if(b.dataset.rper!==undefined){ S.rPer=+b.dataset.rper; S.rTope=60; pintarHist(); }
-  else if(b.dataset.rord!==undefined){ S.rOrd=b.dataset.rord; pintarHist(); }
+  else if(b.dataset.rper!==undefined){ S.rPer=+b.dataset.rper; S.rDia=''; S.rTope=60; pintarHist(); }
+  else if(b.dataset.rdia0){ S.rDia=''; pintarHist(); }
+  else if(b.dataset.hper!==undefined){ S.hPer=b.dataset.hper; S.hDia=''; pintarHist(); }
+  else if(b.dataset.hdia0){ S.hDia=''; pintarHist(); }
+  else if(b.dataset.hord){ S.hOrd=S.hOrd==='ant'?'rec':'ant'; pintarHist(); }
+  else if(b.dataset.rord!==undefined){ S.rOrd=(b.dataset.rord==='rec'||b.dataset.rord==='ant')?b.dataset.rord:(S.rOrd==='ant'?'rec':'ant'); pintarHist(); }
   else if(b.dataset.rfoto!==undefined){ S.rFoto=!S.rFoto; S.rTope=60; pintarHist(); }
   else if(b.id==='rMas'){ S.rTope=(S.rTope||60)+60; pintarHist(); }
   else if(b.dataset.rinf) informeReal(b.dataset.rinf, !!b.dataset.rcomp, b);
