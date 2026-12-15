@@ -56,6 +56,14 @@ input[type=email],input[type=password],input[type=search],textarea,select{width:
 .dic-est{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--card,#fff);border:1px solid var(--line,#e5e7eb);white-space:pre-line}
 .dic-est.ok{border-color:#86efac}.dic-est.mal{border-color:#fca5a5;color:var(--crit,#b91c1c)}
 #dTxt{min-height:150px;font-size:16px}
+.filtros{display:grid;gap:12px;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.filtros label.lb{margin-bottom:4px}
+.seg2,.seg3{display:grid;gap:6px}.seg2{grid-template-columns:1fr 1fr}.seg3{grid-template-columns:repeat(3,1fr);margin-top:4px}
+.seg2 .chip,.seg3 .chip{text-align:center;justify-content:center;padding:10px 6px;font-size:14px;border-radius:10px;margin:0;white-space:normal;line-height:1.2}
+.resumen{margin:12px 2px 0;font-size:14px;color:var(--muted)}.resumen b{color:var(--fg)}
+.resumen button{appearance:none;border:0;background:none;color:var(--steel);font:600 14px var(--f-body);padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
+.quien{font-weight:700;color:var(--fg)}
+.diah{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.diah small{font:500 13px var(--f-body);color:var(--muted)}
 .note{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:14px}
 .note.ok{background:var(--ok-bg);color:var(--ok)}
 .nplan{display:flex;gap:10px;align-items:flex-start;margin:0 12px 10px;padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:14px;line-height:1.4}
@@ -901,7 +909,9 @@ function pintarAceite(){
 let tBH; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bHist'){ clearTimeout(tBH); const v=e.target.value; tBH=setTimeout(()=>{ S.bHist=v; pintarHist(); const i=$('bHist'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } },300); } });
 function pintarHist(){
   const el=$('pHist'), adm=!!(S.me&&S.me.es_admin);
+  if(adm&&S.histElegido===undefined){ S.histElegido=true; S.histTodos=true; }
   if(adm&&S.histReal) return pintarReal(el);
+  if(adm&&S.histTodos) return pintarTodos(el);
   const enCola=new Map(S.cola.map(c=>[c.id,c]));
   const todos=adm&&S.histTodos, tecF=todos?(S.histTec||'TODOS'):'TODOS', bH=sinT(S.bHist||'');
   let ts=S.trab.filter(t=>t.estado!=='PENDIENTE'&&t.estado!=='NO_TRABAJADO'&&t.cerrado_por&&(todos||t.cerrado_por===S.uid));
@@ -965,9 +975,9 @@ function pintarHist(){
 }
 
 // 2.91: filtro de fecha y orden, igual en «Trabajos de todos» y en «Trabajos realizados»
-S.hPer='todo'; S.hDia=''; S.hOrd='rec'; S.rDia='';
+S.hPer='7'; S.hDia=''; S.hOrd='rec'; S.rDia=''; S.hTope=50;
 function enFechaHist(d){
-  if(S.hDia) return d===S.hDia;
+  if(S.hPer==='dia') return !!S.hDia&&d===S.hDia;
   if(S.hPer==='hoy') return d===hoyISO();
   if(S.hPer==='7'||S.hPer==='30') return d>=diasAtras(+S.hPer);
   return true;
@@ -985,15 +995,74 @@ function barraFecha(pre, per, diaSel, ord, opciones){
 }
 document.addEventListener('change',e=>{
   const t=e.target; if(!t) return;
-  if(t.id==='hDia'){ S.hDia=t.value||''; pintarHist(); }
+  if(t.id==='hDia'){ S.hDia=t.value||''; S.hPer='dia'; S.hTope=50; pintarHist(); }
+  else if(t.id==='fQuien'){ S.histTec=t.value||'TODOS'; S.hTope=50; pintarHist(); }
+  else if(t.id==='fCuando'){ S.hPer=t.value; if(S.hPer!=='dia') S.hDia=''; S.hTope=50; pintarHist(); if(S.hPer==='dia'){ const i=$('hDia'); if(i) try{ i.showPicker(); }catch(_){ i.focus(); } } }
   else if(t.id==='rDia'){ S.rDia=t.value||''; S.rTope=60; pintarHist(); }
 });
+
+// ---------- 2.91.2 · «Todo el taller»: lo que hizo cada uno, en una sola lista ----------
+// Cierres de órdenes + trabajos anotados por su cuenta, juntos y por día. Arriba, tres preguntas
+// claras: ¿quién lo hizo?, ¿cuándo? y el orden.
+const CUANDO = [['hoy','Hoy'],['7','Últimos 7 días'],['30','Últimos 30 días'],['todo','Todas las fechas'],['dia','Un día específico…']];
+const horaDe = iso => { const t=String(iso||''); return t.length>11 ? new Date(t).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}) : ''; };
+function pintarTodos(el){
+  const ordPor=new Map(S.ord.map(o=>[o.id,o])), items=[];
+  for(const t of S.trab){ if(t.estado==='PENDIENTE'||t.estado==='NO_TRABAJADO'||!t.cerrado_por) continue;
+    items.push({k:String(t.cerrado_en||'').slice(0,10)+'|'+String(t.cerrado_en||''), f:String(t.cerrado_en||'').slice(0,10), p:(ordPor.get(t.orden_id)||{}).placa||'', d:t.descripcion||'', q:t.cerrado_por, t, tipo:'o'}); }
+  for(const r of S.reg){ if(r.tipo!=='REALIZADO'||!r.creado_por) continue;
+    items.push({k:String(r.fecha||'').slice(0,10)+'|'+String(r.creado_en||''), f:String(r.fecha||'').slice(0,10), p:r.placa||'', d:r.descripcion||'', q:r.creado_por, r, tipo:'a'}); }
+  const bH=sinT(S.bHist||'');
+  const enRango=items.filter(x=>enFechaHist(x.f)&&(!bH||sinT(x.p).includes(bH)||sinT(x.d).includes(bH)||sinT(x.tipo==='o'?x.t.orden_id:x.r.orden_id||'').includes(bH)));
+  const cuenta={}; enRango.forEach(x=>cuenta[x.q]=(cuenta[x.q]||0)+1);
+  const quien=S.histTec&&S.histTec!=='TODOS'?S.histTec:'TODOS';
+  const todosTec=[...new Set(items.map(x=>x.q))].map(id=>[id,S.tec[id]||'Sin nombre']).sort((a,b)=>a[1].localeCompare(b[1]));
+  let vis=quien==='TODOS'?enRango:enRango.filter(x=>x.q===quien);
+  const asc=S.hOrd==='ant';
+  vis.sort((a,b)=>asc?a.k.localeCompare(b.k):b.k.localeCompare(a.k));
+  const nomQ=quien==='TODOS'?'todo el personal':(S.tec[quien]||'—');
+  const cuandoTxt=S.hPer==='dia'?(S.hDia?dia(S.hDia):'el día que elijas'):(CUANDO.find(c=>c[0]===S.hPer)||['',''])[1].toLowerCase();
+  const filtrado=quien!=='TODOS'||S.hPer!=='7'||bH||asc;
+  let h=`<h2 class="sec">Trabajos del taller</h2>${chipsHist()}
+    <div class="filtros">
+      <div><label class="lb" for="fQuien">¿Quién lo hizo?</label><select id="fQuien"><option value="TODOS">Todo el personal (${enRango.length})</option>`
+      +todosTec.map(([id,n])=>`<option value="${esc(id)}"${id===quien?' selected':''}>${esc(n)} (${cuenta[id]||0})</option>`).join('')+`</select></div>
+      <div><label class="lb" for="fCuando">¿Cuándo?</label><select id="fCuando">${CUANDO.map(([k,t])=>`<option value="${k}"${S.hPer===k?' selected':''}>${t}</option>`).join('')}</select>
+        ${S.hPer==='dia'?`<input type="date" id="hDia" value="${esc(S.hDia||'')}" max="${hoyISO()}" aria-label="Elegir el día" style="margin-top:8px">`:''}</div>
+      <div><label class="lb">Orden</label><div class="seg2" role="group" aria-label="Orden"><button class="chip" data-hord2="rec" aria-pressed="${!asc}">↓ Más recientes primero</button><button class="chip" data-hord2="ant" aria-pressed="${asc}">↑ Más antiguos primero</button></div></div>
+      <input type="search" class="buscar" id="bHist" placeholder="Buscar placa, orden o trabajo" aria-label="Buscar placa, orden o trabajo" value="${esc(S.bHist||'')}" style="margin-top:0">
+    </div>
+    <p class="resumen">Mostrando <b>${vis.length} trabajo(s)</b> de <b>${esc(nomQ)}</b> · <b>${esc(cuandoTxt)}</b>${filtrado?`<button data-hlimpia="1">Quitar filtros</button>`:''}</p>`;
+  if(!vis.length){ el.innerHTML=h+`<div class="empty"><b>${S.hPer==='dia'&&!S.hDia?'Elige el día':'No hay trabajos con ese filtro'}</b>${S.hPer==='dia'&&!S.hDia?'Toca el calendario de arriba.':'Prueba con otra fecha o con «Todo el personal».'}</div>`; return; }
+  const porDia={}; vis.forEach(x=>porDia[x.f]=(porDia[x.f]||0)+1);
+  const tope=Math.min(vis.length,S.hTope||50); let ult='', html='';
+  for(const x of vis.slice(0,tope)){
+    if(x.f!==ult){ if(ult) html+=`</div>`; html+=`<h2 class="sec diah" style="font-size:16px">${esc(dia(x.f))}<small>${porDia[x.f]} trabajo(s)</small></h2><div class="orden">`; ult=x.f; }
+    const nom=S.tec[x.q]||'—';
+    if(x.tipo==='o'){ const t=x.t;
+      html+=`<div class="item${t.estado==='ANULADO'?' anul':''}"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
+        <span class="desc">${esc(x.d)}</span>
+        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${horaDe(t.cerrado_en)?`<span>${esc(horaDe(t.cerrado_en))}</span>`:''}<span class="pill e-${t.estado}">${EST[t.estado]}${t.motivo?' · '+esc(t.motivo):''}</span><span>Orden ${esc(t.orden_id)}</span></span>
+        ${t.comentario?`<span class="meta">“${esc(t.comentario)}”</span>`:''}
+        ${t.foto_path&&S.urls[t.foto_path]?miniaturas(t):(t.foto_path&&t.foto_archivada?`<span class="meta">Fotos guardadas en la PC del taller</span>`:'')}
+      </div></div>`;
+    } else { const r=x.r;
+      html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
+        <span class="desc">${esc(x.d)}</span>
+        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${horaDe(r.creado_en)?`<span>${esc(horaDe(r.creado_en))}</span>`:''}<span class="pill e-HECHO">Hecho</span><span>Anotado por su cuenta${r.orden_id?' · '+esc(r.orden_id):''}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}</span>
+        ${miniaturas({foto_path:null,fotos:r.fotos||[]})}
+      </div></div>`;
+    }
+  }
+  el.innerHTML=h+html+`</div>`+(vis.length>tope?`<div class="adm"><button class="btn" id="hMas">Ver más (${vis.length-tope} más)</button></div>`:'');
+}
 
 // ---------- 2.87 · Trabajos realizados (últimos 2 meses) con fotos, para el administrador ----------
 // Los publica el Generador desde la base (clave «realizados»): lo hecho por todos, con las fotos de
 // antes (checklist) y de después (celular, encargos), y el informe en PDF de una placa.
 S.rOp='TODOS'; S.rCat='TODAS'; S.rPer=60; S.rOrd='rec'; S.rFoto=false; S.rTope=60; S.rBus=''; S.rFirm=new Set();
-const chipsHist = () => `<div class="bar2"><div class="chips" style="flex-wrap:wrap"><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal}">Los míos</button><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal}">De todos</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal}">📸 Realizados (2 meses)</button></div></div>`;
+// 2.91.2: tres vistas claras para el administrador; por defecto, lo que hizo TODO el taller
+const chipsHist = () => `<div class="seg3" role="group" aria-label="Qué ver"><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal}">👷 Todo el taller</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal}">📸 Con fotos (2 meses)</button><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal}">🙋 Solo lo mío</button></div>`;
 const nomOp = n => String(n||'').toLowerCase().replace(/(^|[\s,])\S/g, m=>m.toUpperCase());
 const opsDe = r => String(r.a||'').split(/\s*,\s*|\s+Y\s+/i).map(x=>x.trim()).filter(x=>x&&x!=='TODOS');
 const diasAtras = n => { const d=new Date(hoyISO()+'T12:00:00'); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
@@ -1877,7 +1946,7 @@ document.addEventListener('click',e=>{
                          const a=$('o-'+b.dataset.ir); if(a) a.scrollIntoView({block:'start'}); }
   else if(b.dataset.esp){ S.esp=b.dataset.esp; pintarOrdenes(); }
   else if(b.dataset.sem!==undefined && b.classList.contains('chip')){ S.semAce=b.dataset.sem; pintarAceite(); }
-  else if(b.dataset.hist!==undefined){ S.histReal=b.dataset.hist==='2'; S.histTodos=b.dataset.hist==='1'; pintarHist(); }
+  else if(b.dataset.hist!==undefined){ S.histElegido=true; S.histReal=b.dataset.hist==='2'; S.histTodos=b.dataset.hist==='1'; pintarHist(); }
   else if(b.dataset.rop!==undefined){ S.rOp=b.dataset.rop; S.rTope=60; pintarHist(); }
   else if(b.dataset.rcat!==undefined){ S.rCat=b.dataset.rcat; S.rTope=60; pintarHist(); }
   else if(b.dataset.rper!==undefined){ S.rPer=+b.dataset.rper; S.rDia=''; S.rTope=60; pintarHist(); }
@@ -1885,6 +1954,9 @@ document.addEventListener('click',e=>{
   else if(b.dataset.hper!==undefined){ S.hPer=b.dataset.hper; S.hDia=''; pintarHist(); }
   else if(b.dataset.hdia0){ S.hDia=''; pintarHist(); }
   else if(b.dataset.hord){ S.hOrd=S.hOrd==='ant'?'rec':'ant'; pintarHist(); }
+  else if(b.dataset.hord2){ S.hOrd=b.dataset.hord2; S.hTope=50; pintarHist(); }
+  else if(b.dataset.hlimpia){ S.histTec='TODOS'; S.hPer='7'; S.hDia=''; S.hOrd='rec'; S.bHist=''; S.hTope=50; pintarHist(); }
+  else if(b.id==='hMas'){ S.hTope=(S.hTope||50)+50; pintarHist(); }
   else if(b.dataset.rord!==undefined){ S.rOrd=(b.dataset.rord==='rec'||b.dataset.rord==='ant')?b.dataset.rord:(S.rOrd==='ant'?'rec':'ant'); pintarHist(); }
   else if(b.dataset.rfoto!==undefined){ S.rFoto=!S.rFoto; S.rTope=60; pintarHist(); }
   else if(b.id==='rMas'){ S.rTope=(S.rTope||60)+60; pintarHist(); }
