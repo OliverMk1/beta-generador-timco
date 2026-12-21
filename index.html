@@ -58,7 +58,7 @@ input[type=email],input[type=password],input[type=search],textarea,select{width:
 #dTxt{min-height:150px;font-size:16px}
 .filtros{display:grid;gap:12px;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .filtros label.lb{margin-bottom:4px}
-.seg2,.seg3{display:grid;gap:6px}.seg2{grid-template-columns:1fr 1fr}.seg3{grid-template-columns:repeat(3,1fr);margin-top:4px}
+.seg2,.seg3{display:grid;gap:6px}.seg2{grid-template-columns:1fr 1fr}.seg3{grid-template-columns:repeat(3,1fr);margin-top:4px}.seg3.seg4{grid-template-columns:repeat(2,1fr)}@media (min-width:700px){.seg3.seg4{grid-template-columns:repeat(4,1fr)}}
 .seg2 .chip,.seg3 .chip{text-align:center;justify-content:center;padding:10px 6px;font-size:14px;border-radius:10px;margin:0;white-space:normal;line-height:1.2}
 .resumen{margin:12px 2px 0;font-size:14px;color:var(--muted)}.resumen b{color:var(--fg)}
 .resumen button{appearance:none;border:0;background:none;color:var(--steel);font:600 14px var(--f-body);padding:0 0 0 6px;cursor:pointer;text-decoration:underline}
@@ -198,7 +198,29 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
 .e-CANCELADO{background:var(--surface-2);color:var(--muted);border:1px dashed var(--muted)}
 /* 2.92: al abrir no se pinta nada hasta saber quién es (antes salía vacío o con lo de otro) */
 #splash{display:none}
-body.cargando #splash{display:block}
+body.cargando #splash{display:grid;gap:12px;margin-top:14px}
+/* 2.93: esqueletos (la forma de lo que viene, mientras carga) y transiciones suaves */
+.sk{background:linear-gradient(90deg,var(--surface-2) 25%,var(--line) 37%,var(--surface-2) 63%);background-size:400% 100%;animation:brillo 1.3s ease infinite;border-radius:8px}
+@keyframes brillo{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.sk-card{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.sk-plate{width:86px;height:28px}.sk-t{height:16px;width:70%}.sk-s{height:12px;width:45%;margin-top:8px}.sk-n{width:34px;height:14px}
+.sk-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.sk-kpi{height:62px;border-radius:10px}
+.sk-bar{height:40px;border-radius:10px}
+.sk-est{font-size:13px;color:var(--muted);text-align:center}
+.live.act .dot{background:var(--warn);animation:late 1s ease infinite}@keyframes late{50%{opacity:.35}}
+@media (prefers-reduced-motion: no-preference){
+  main > section.entra{animation:entra .2s ease-out}
+  @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .sheet{animation:sube .24s cubic-bezier(.2,.8,.2,1)}
+  @keyframes sube{from{transform:translateY(28px);opacity:.3}to{transform:translateY(0);opacity:1}}
+  .sheet-bg,.vis{animation:fundido .18s ease}
+  @keyframes fundido{from{opacity:0}to{opacity:1}}
+  .btn,.chip,nav.tabs button{transition:transform .08s ease,background-color .15s ease,color .15s ease}
+  .btn:active,.chip:active,nav.tabs button:active{transform:scale(.96)}
+  .vis img{transition:transform .12s ease-out}
+  .vis.zoom img{transition:none}
+}
+@media (prefers-reduced-motion: reduce){ .sk{animation:none} }
 body.cargando main > section[data-p], body.cargando nav.tabs{display:none!important}
 .spin{width:28px;height:28px;margin:0 auto 10px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:gira .9s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
@@ -237,7 +259,9 @@ a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
   nav.tabs button{grid-template-columns:24px 1fr auto}
   main.wrap .list{grid-template-columns:repeat(auto-fill,minmax(440px,1fr));align-items:start}
   .adm{grid-template-columns:repeat(auto-fit,minmax(220px,max-content))}
-  .sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:90vh;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:90vh;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);animation-name:aparece}
+  @keyframes aparece{from{opacity:0;transform:translate(-50%,-47%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%)}}
+  .sk-card{max-width:600px}
   .toast{bottom:24px}
   .kpis{grid-template-columns:repeat(4,minmax(0,180px))}
   .thumb{width:84px;height:84px}
@@ -272,7 +296,7 @@ a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
   <main class="wrap">
     <div class="note" id="offline" hidden>Sin señal. Puedes ver todo; los cierres se guardan en el celular y se envían solos cuando vuelva la conexión.</div>
     <div class="note" id="cola" hidden></div>
-    <div class="empty" id="splash" role="status"><div class="spin"></div><b>Cargando tu información…</b><span id="splashTxt">Un momento.</span></div>
+    <div id="splash" role="status" aria-label="Cargando tu información"><div class="sk-kpis"><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div><div class="sk sk-kpi"></div></div><div class="sk sk-bar"></div><div id="skL"></div><p class="sk-est"><b>Cargando tu información…</b> <span id="splashTxt">Un momento.</span></p></div>
     <div class="note" id="noTec" hidden>Tu usuario no está registrado como técnico activo. Pide a Frank que te dé de alta.</div>
 
     <section id="pPlan" data-p="plan"></section>
@@ -281,7 +305,7 @@ a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
       <input type="search" class="buscar" id="bOrd" placeholder="Buscar placa u orden" aria-label="Buscar placa u orden">
       <div class="bar2"><div class="chips" id="chips"></div>
         <button class="chip" id="verCerr" aria-pressed="false">Ver cerradas</button></div>
-      <div class="list" id="lista"><div class="empty"><b>Cargando órdenes</b></div></div>
+      <div class="list" id="lista"></div>
     </section>
     <section id="pAce" data-p="ace" hidden></section>
     <section id="pHist" data-p="hist" hidden></section>
@@ -294,7 +318,7 @@ a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
       <div id="pRecien"></div>
       <input type="search" class="buscar" id="bPend" placeholder="Buscar placa o trabajo" aria-label="Buscar placa o trabajo">
       <div class="chips" id="pChips" style="flex-wrap:wrap"></div>
-      <div id="pLista"><div class="empty"><b>Cargando pendientes</b></div></div>
+      <div id="pLista"></div>
     </section>
   </main>
   <nav class="tabs" aria-label="Secciones"><div class="wrap">
@@ -498,6 +522,9 @@ const ERRORES = {
   MUY_LARGO:'Son demasiadas placas o especialidades a la vez (hasta 80 placas).', FECHA_FUERA:'Elige un día entre ayer y una semana adelante.',
   FALTA_PEND_PREV:'Escribe el pendiente que encontraste (o marca «No»).', PEND_PREV_FALLO:'El preventivo ya se envió, pero un pendiente no se guardó. Pulsa Guardar otra vez (no se duplica).'
 };
+// 2.93: el esqueleto de una lista: tarjetas grises con la forma de lo que va a llegar
+const esqueleto = (n=4, txt='') => `<div class="list" aria-busy="true">`+Array.from({length:n},()=>`<div class="sk-card"><div class="sk sk-plate"></div><div><div class="sk sk-t"></div><div class="sk sk-s"></div></div><div class="sk sk-n"></div></div>`).join('')+`</div>`+(txt?`<p class="sk-est">${esc(txt)}</p>`:'');
+document.addEventListener('DOMContentLoaded',()=>{ for(const id of ['skL','lista','pLista']){ const el=document.getElementById(id); if(el&&!el.innerHTML.trim()) el.innerHTML=esqueleto(id==='skL'?3:4); } });
 const S = { ord:[], trab:[], tec:{}, me:null, uid:null, plan:null, ace:null, esp:'TODAS', verCerradas:false,
             open:new Set(), sheet:null, urls:{}, tab:'plan', bOrd:'', semAce:'', bAce:'', histTodos:false, cola:[],
             planes:[], dia:'', verTec:'', verCat:'TODAS', flota:{}, reg:[], est:[], porPend:{}, reg_ok:true, notas:{}, fPlan:'' };
@@ -525,7 +552,9 @@ async function arrancar(){
   document.body.classList.add('cargando'); S.listo=false;
   $('vLogin').hidden=true; $('vApp').hidden=false;
   try { const { data:esTec } = await sb.rpc('es_tecnico'); $('noTec').hidden = !!esTec; } catch(_) {}
-  await abrirCola(); await cargar(); suscribir(); enviarCola();
+  await abrirCola();
+  const snap=await leerCache(); if(snap) aplicarCache(snap);        // 2.93: abre al instante con lo último
+  await cargar(); suscribir(); enviarCola();
 }
 $('fLogin').onsubmit = async e => {
   e.preventDefault(); $('lErr').textContent=''; $('lBtn').disabled=true;
@@ -534,7 +563,7 @@ $('fLogin').onsubmit = async e => {
   if(error){ $('lErr').textContent = /Invalid/i.test(error.message) ? 'Correo o contraseña incorrectos.' : 'No se pudo entrar. Revisa la señal.'; return; }
   arrancar();
 };
-$('salir').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('salir').onclick = async () => { await borrarCache(); await sb.auth.signOut(); location.reload(); };
 $('bMenu').onclick = () => { const m=$('menu'); m.hidden=!m.hidden; $('bMenu').setAttribute('aria-expanded', !m.hidden); };
 $('mRecargar').onclick = () => { $('menu').hidden=true; cargar(); };
 function pedirClaveNueva(){
@@ -639,8 +668,9 @@ async function cargarYa(){
     $('dlFlota').innerHTML=Object.keys(S.flota).map(p=>`<option value="${esc(p)}">`).join('');
     $('dlTec').innerHTML=tecs.filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.nombre)}">`).join('');
     $('yo').textContent = S.me ? (S.me.nombre + (S.me.es_admin ? ' · Administrador' : (S.me.especialidad ? ' · '+S.me.especialidad : ''))) : '';
-    live(true,'En vivo'); await firmarFotos();
-    listoParaVer(true);
+    live(true,'En vivo'); $('live').classList.remove('act'); S.deCache=false; await firmarFotos();
+    const primera=!S.listo||!S.precargado; listoParaVer(true); guardarCache();
+    if(primera){ S.precargado=true; precargar(); }
   }catch(e){ live(false, navigator.onLine ? 'Sin conexión' : 'Sin señal'); listoParaVer(false); }
   if(S.listo) render();
 }
@@ -674,10 +704,13 @@ addEventListener('offline',()=>{ $('offline').hidden=false; live(false,'Sin señ
 
 // ---------- pestañas ----------
 document.querySelector('nav.tabs').addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(b) irA(b.dataset.tab); });
+// 2.93: al pasar el mouse o apoyar el dedo, ya se pide lo de esa pestaña
+for(const ev of ['pointerenter','pointerdown']) document.querySelector('nav.tabs').addEventListener(ev,e=>{ const b=e.target.closest&&e.target.closest('button[data-tab]'); if(b) precargaPestana(b.dataset.tab); },true);
 function irA(tab){
   S.tab=tab;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===tab?'page':'false'));
-  document.querySelectorAll('main > section[data-p]').forEach(s=>s.hidden = s.dataset.p!==tab);
+  document.querySelectorAll('main > section[data-p]').forEach(s=>{ s.hidden = s.dataset.p!==tab;
+    if(!s.hidden){ s.classList.remove('entra'); void s.offsetWidth; s.classList.add('entra'); } });
   scrollTo(0,0); render();
 }
 function render(){
@@ -936,7 +969,7 @@ $('fAdd').onsubmit = async e => {
 };
 function miniaturas(t){
   const fs=[t.foto_path,...(t.fotos||[])].filter(p=>p&&S.urls[p]);
-  return fs.length?`<span class="meta">${fs.map(p=>`<a class="vfoto" href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(S.urls[p])}" alt="Foto del cierre"></a>`).join('')}</span>`:'';
+  return fs.length?`<span class="meta">${fs.map(p=>`<a class="vfoto" href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img class="thumb" loading="lazy" decoding="async" src="${esc(S.urls[p])}" alt="Foto del cierre"></a>`).join('')}</span>`:'';
 }
 function item(t, cola){
   const estado = cola ? 'COLA' : t.estado;
@@ -1131,16 +1164,35 @@ function pintarTodos(el){
 // ---------- 2.87 · Trabajos realizados (últimos 2 meses) con fotos, para el administrador ----------
 // Los publica el Generador desde la base (clave «realizados»): lo hecho por todos, con las fotos de
 // antes (checklist) y de después (celular, encargos), y el informe en PDF de una placa.
+const PER_REAL=[[7,'7 días'],[30,'30 días'],[60,'2 meses'],['todo','📚 Todo el historial']];
+S.rAnio=''; S.rFaltan=[];
 S.rOp='TODOS'; S.rCat='TODAS'; S.rPer=60; S.rOrd='rec'; S.rFoto=false; S.rTope=60; S.rBus=''; S.rFirm=new Set();
 // 2.91.2: tres vistas claras para el administrador; por defecto, lo que hizo TODO el taller
-const chipsHist = () => `<div class="seg3" role="group" aria-label="Qué ver"><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal}">👷 Todo el taller</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal}">📸 Con fotos (2 meses)</button><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal}">🙋 Solo lo mío</button></div>`;
+const chipsHist = () => `<div class="seg3 seg4" role="group" aria-label="Qué ver"><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal}">👷 Todo el taller</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal&&S.rPer!=='todo'}">📸 Con fotos (2 meses)</button><button class="chip" data-hist="3" aria-pressed="${!!S.histReal&&S.rPer==='todo'}">📚 Historial completo</button><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal}">🙋 Solo lo mío</button></div>`;
 const nomOp = n => String(n||'').toLowerCase().replace(/(^|[\s,])\S/g, m=>m.toUpperCase());
 const opsDe = r => String(r.a||'').split(/\s*,\s*|\s+Y\s+/i).map(x=>x.trim()).filter(x=>x&&x!=='TODOS');
 const diasAtras = n => { const d=new Date(hoyISO()+'T12:00:00'); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
 let tBR; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bReal'){ clearTimeout(tBR); const v=e.target.value; tBR=setTimeout(()=>{ S.rBus=v; S.rTope=60; pintarHist(); const i=$('bReal'); if(i){ i.focus(); i.setSelectionRange(v.length,v.length); } },300); } });
+// 2.93: «📚 Todo el historial»: lo de 2 meses (con fotos) + el archivo por año que publica la PC (sin fotos)
+function rangoReal(){
+  if(S.rPer==='todo') return S.rAnio?[S.rAnio+'-01-01', S.rAnio+'-12-31']:['0000','9999'];
+  return [diasAtras(S.rPer),'9999'];
+}
+function aniosArchivo(){ const ix=(S.pubs.archivo||{}).datos; return ix&&ix.a?Object.keys(ix.a).sort().reverse():[]; }
+function datosReal(){
+  const d=((S.pubs.realizados||{}).datos||{}).d||[];
+  if(S.rPer!=='todo') return d;
+  const ya=new Set(d.map(r=>r.u)), out=[...d], faltan=[];
+  for(const y of (S.rAnio?[S.rAnio]:aniosArchivo())){
+    const P=S.pubs['archivo_'+y];
+    if(!P||!P.datos){ faltan.push(y); cargarPub('archivo_'+y); continue; }
+    for(const r of P.datos.d||[]) if(!ya.has(r.u)) out.push(r);
+  }
+  S.rFaltan=faltan; return out;
+}
 function filtrarReal(d){
-  const b=sinT(S.rBus), desde=diasAtras(S.rPer);
-  let xs=d.filter(r=>(S.rDia?String(r.f||'')===S.rDia:String(r.f||'')>=desde)&&(!b||sinT(r.p).includes(b)||sinT(r.x).includes(b)||sinT(r.d).includes(b)||sinT(r.a).includes(b)));
+  const b=sinT(S.rBus), [desde,hasta]=rangoReal();
+  let xs=d.filter(r=>(S.rDia?String(r.f||'')===S.rDia:(String(r.f||'')>=desde&&String(r.f||'')<=hasta))&&(!b||sinT(r.p).includes(b)||sinT(r.x).includes(b)||sinT(r.d).includes(b)||sinT(r.a).includes(b)));
   if(S.rFoto) xs=xs.filter(r=>(r.fs||[]).length);
   return xs;
 }
@@ -1157,9 +1209,11 @@ function pintarReal(el){
   const P=S.pubs.realizados;
   let h=`<h2 class="sec">Trabajos realizados</h2>`+chipsHist();
   if(!P||!P.datos){ cargarPub('realizados');
-    el.innerHTML=h+`<div class="empty"><b>${P&&!P.cargando&&!P.datos?'Todavía no hay trabajos realizados en la nube':'Cargando trabajos realizados…'}</b>${P&&!P.cargando&&!P.datos?'El Generador los sube en su próxima vuelta.':''}</div>`; return; }
+    el.innerHTML=h+(P&&!P.cargando&&!P.datos?`<div class="empty"><b>Todavía no hay trabajos realizados en la nube</b>El Generador los sube en su próxima vuelta.</div>`:esqueleto(5,'Cargando trabajos realizados…')); return; }
   cargarPub('realizados');
-  const D=P.datos, base=filtrarReal(D.d||[]);
+  const todo=S.rPer==='todo';
+  if(todo){ cargarPub('archivo'); if(!S.pubs.archivo||(!S.pubs.archivo.datos&&S.pubs.archivo.cargando)){ el.innerHTML=h+barraFecha('r', S.rPer, S.rDia, S.rOrd, PER_REAL)+esqueleto(6,'Cargando el historial completo…'); return; } }
+  const D=P.datos, base=filtrarReal(datosReal());
   // operadores y especialidades, con su cuenta (sobre lo ya filtrado por periodo y búsqueda)
   const cOp={}, cCat={};
   base.forEach(r=>{ opsDe(r).forEach(o=>cOp[o]=(cOp[o]||0)+1); cCat[r.c||'']=(cCat[r.c||'']||0)+1; });
@@ -1168,9 +1222,14 @@ function pintarReal(el){
   let vis=base.filter(r=>(S.rOp==='TODOS'||opsDe(r).includes(S.rOp))&&(S.rCat==='TODAS'||(r.c||'')===S.rCat));
   vis.sort((a,b)=>S.rOrd==='ant'?String(a.f).localeCompare(String(b.f)):String(b.f).localeCompare(String(a.f)));
   const conF=vis.filter(r=>(r.fs||[]).length).length;
-  h+=`<p class="sub">Lo hecho por todos en los últimos ${D.dias||60} días, con sus fotos${P.act?` · al ${esc(dia(P.act).replace(/\.$/,''))}`:''}.${D.faltan?` Faltan subir ${D.faltan} foto(s): llegan en las próximas vueltas del Generador.`:''}</p>
+  const ix=(S.pubs.archivo||{}).datos, anios=aniosArchivo();
+  h+= todo ? `<p class="sub">Todo lo finalizado en la base${ix&&ix.total?` (${miles(ix.total)} trabajos desde ${esc(anios[anios.length-1]||'')})`:''}, con o sin fotos. Las fotos quedan 2 meses en la nube; las más antiguas están en la PC.</p>`
+      +(ix?`<div class="chips" style="flex-wrap:wrap;margin-top:8px" role="group" aria-label="Año"><button class="chip" data-ranio="" aria-pressed="${!S.rAnio}">Todos los años</button>${anios.map(y=>`<button class="chip" data-ranio="${esc(y)}" aria-pressed="${S.rAnio===y}">${esc(y)}<span class="n">${miles(ix.a[y])}</span></button>`).join('')}</div>`
+         :`<div class="note">El historial completo llega con la próxima vuelta del Generador (2.93). Mientras, se ven los últimos 2 meses.</div>`)
+    : `<p class="sub">Lo hecho por todos en los últimos ${D.dias||60} días, con sus fotos${P.act?` · al ${esc(dia(P.act).replace(/\.$/,''))}`:''}.${D.faltan?` Faltan subir ${D.faltan} foto(s): llegan en las próximas vueltas del Generador.`:''}</p>`;
+  h+=`
     <input type="search" class="buscar" id="bReal" placeholder="Buscar placa, trabajo u operador" aria-label="Buscar placa, trabajo u operador" value="${esc(S.rBus)}">
-    ${barraFecha('r', S.rPer, S.rDia, S.rOrd, [[7,'7 días'],[30,'30 días'],[60,'2 meses']])}
+    ${barraFecha('r', S.rPer, S.rDia, S.rOrd, PER_REAL)}
     <div class="chips" style="margin-top:6px"><button class="chip" data-rfoto="1" aria-pressed="${S.rFoto}">📷 Solo con fotos</button></div>
     <h2 class="sec" style="font-size:15px">Por operador</h2><div class="chips" style="flex-wrap:wrap"><button class="chip" data-rop="TODOS" aria-pressed="${S.rOp==='TODOS'}">Todos · ${base.length}</button>`
       +Object.entries(cOp).sort((a,b)=>b[1]-a[1]).map(([o,n])=>`<button class="chip" data-rop="${esc(o)}" aria-pressed="${S.rOp===o}">${esc(nomOp(o))} · ${n}</button>`).join('')+`</div>
@@ -1181,8 +1240,8 @@ function pintarReal(el){
   const placaInf=pls.length===1?pls[0]:pls.find(p=>sinT(p).replace(/\s+/g,'')===bq);
   h+= placaInf ? `<div class="adm" style="margin-top:10px"><button class="btn primary" data-rinf="${esc(placaInf)}">📄 Informe PDF de ${esc(vePlaca(placaInf))}</button><button class="btn" data-rinf="${esc(placaInf)}" data-rcomp="1">Compartir</button></div>`
     : `<p class="sub" style="margin-top:8px">Para sacar el informe en PDF de una unidad, escribe su placa en el buscador.</p>`;
-  h+=`<div class="note" style="margin-top:10px">${vis.length} trabajo(s) · ${conF} con fotos.</div>`;
-  if(!vis.length){ el.innerHTML=h+`<div class="empty"><b>Nada con ese filtro</b>Prueba con otro periodo u operador.</div>`; return; }
+  h+=`<div class="note" style="margin-top:10px">${miles(vis.length)} trabajo(s) · ${conF} con fotos.${todo&&S.rFaltan.length?` Cargando ${esc(S.rFaltan.join(', '))}…`:''}</div>`;
+  if(!vis.length){ el.innerHTML=h+(todo&&S.rFaltan.length?esqueleto(4):`<div class="empty"><b>Nada con ese filtro</b>Prueba con otro periodo u operador.</div>`); return; }
   const tope=Math.min(vis.length,S.rTope||60), ver=vis.slice(0,tope);
   let ult='', html='';
   for(const r of ver){
@@ -1191,7 +1250,7 @@ function pintarReal(el){
     html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(r.p))}</span><div class="ib">
       <span class="desc">${esc(r.x)}</span>${r.d?`<span class="meta">${esc(r.d)}</span>`:''}
       <span class="meta"><span class="pill e-HECHO">${esc(ESP_NOM(r.c))}</span>${r.a?`<span>${esc(nomOp(r.a))}</span>`:''}${r.r&&r.r!==r.f?`<span>reportado ${esc(dia(r.r))}</span>`:''}${(r.fs||[]).length?`<span>${r.fs.length} foto(s)</span>`:''}</span>
-      ${fs.length?`<span class="meta">${fs.map(x=>`<a class="vfoto" href="${esc(S.urls[x[0]])}" target="_blank" rel="noopener" title="${x[1]==='A'?'Antes (reporte)':'Después (trabajo hecho)'}"><img class="thumb" src="${esc(S.urls[x[0]])}" alt="${x[1]==='A'?'Foto de antes':'Foto de después'}" loading="lazy"${x[1]==='A'?' style="opacity:.8"':''}></a>`).join('')}</span>`:''}
+      ${fs.length?`<span class="meta">${fs.map(x=>`<a class="vfoto" href="${esc(S.urls[x[0]])}" target="_blank" rel="noopener" title="${x[1]==='A'?'Antes (reporte)':'Después (trabajo hecho)'}"><img class="thumb" loading="lazy" decoding="async" src="${esc(S.urls[x[0]])}" alt="${x[1]==='A'?'Foto de antes':'Foto de después'}" loading="lazy"${x[1]==='A'?' style="opacity:.8"':''}></a>`).join('')}</span>`:''}
     </div></div>`;
   }
   el.innerHTML=h+html+`</div>`+(vis.length>tope?`<div class="adm"><button class="btn" id="rMas">Ver más (${vis.length-tope} más)</button></div>`:'');
@@ -1207,7 +1266,7 @@ async function imgData(url){
 }
 async function armarInformeReal(placa){
   await libsPDF();
-  const D=(S.pubs.realizados||{}).datos||{}, ts=(D.d||[]).filter(r=>r.p===placa&&String(r.f||'')>=diasAtras(S.rPer)).sort((a,b)=>String(b.f).localeCompare(String(a.f)));
+  const [de,ha]=rangoReal(), ts=datosReal().filter(r=>r.p===placa&&String(r.f||'')>=de&&String(r.f||'')<=ha).sort((a,b)=>String(b.f).localeCompare(String(a.f)));
   if(!ts.length) throw new Error('vacio');
   await firmarReal(ts.flatMap(r=>(r.fs||[]).map(x=>x[0])));
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, M=12, AZ=[0,105,110], NA=[230,120,30];
@@ -1400,7 +1459,7 @@ function prevTarjeta(p){
     <span class="meta"><span style="color:${cKm}">● Km ${p.km_no_marca?'(el tablero no marca)':esc(miles(p.km))}${ke!=null?` · esperado ≈ ${esc(miles(ke))}${dif!=null?` (${dif>0?'+':''}${esc(miles(dif))})`:''}`:''}</span>${p.motor?`<span style="color:${cGa}">● ${esc(p.galones)} gal</span>`:''}</span>
     ${p.motivo_repetido?`<span class="meta">Se repite: ${esc(p.motivo_repetido)}</span>`:''}
     ${p.detalles?`<span class="meta">“${esc(p.detalles)}”</span>`:''}
-    ${fotos.length?`<span class="meta">${fotos.map((x,i)=>`<a class="vfoto" href="${esc(S.urls[x])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(S.urls[x])}" alt="${x===p.foto_tablero?'Foto del tablero':'Foto '+i}"></a>`).join('')}</span>`:''}
+    ${fotos.length?`<span class="meta">${fotos.map((x,i)=>`<a class="vfoto" href="${esc(S.urls[x])}" target="_blank" rel="noopener"><img class="thumb" loading="lazy" decoding="async" src="${esc(S.urls[x])}" alt="${x===p.foto_tablero?'Foto del tablero':'Foto '+i}"></a>`).join('')}</span>`:''}
     <div class="chips"><button class="chip" data-pvv="${esc(p.id)}">✅ Validar</button><button class="chip" data-pvr="${esc(p.id)}">✖ Rechazar</button></div>
   </div></div></article>`;
 }
@@ -2020,10 +2079,12 @@ document.addEventListener('click',e=>{
                          const a=$('o-'+b.dataset.ir); if(a) a.scrollIntoView({block:'start'}); }
   else if(b.dataset.esp){ S.esp=b.dataset.esp; pintarOrdenes(); }
   else if(b.dataset.sem!==undefined && b.classList.contains('chip')){ S.semAce=b.dataset.sem; pintarAceite(); }
-  else if(b.dataset.hist!==undefined){ S.histElegido=true; S.histReal=b.dataset.hist==='2'; S.histTodos=b.dataset.hist==='1'; pintarHist(); }
+  else if(b.dataset.hist!==undefined){ const v=b.dataset.hist; S.histElegido=true; S.histReal=v==='2'||v==='3'; S.histTodos=v==='1';
+    if(v==='3'){ S.rPer='todo'; S.rAnio=''; S.rFoto=false; S.rDia=''; S.rTope=60; } else if(v==='2'&&S.rPer==='todo'){ S.rPer=60; S.rTope=60; } pintarHist(); }
   else if(b.dataset.rop!==undefined){ S.rOp=b.dataset.rop; S.rTope=60; pintarHist(); }
   else if(b.dataset.rcat!==undefined){ S.rCat=b.dataset.rcat; S.rTope=60; pintarHist(); }
-  else if(b.dataset.rper!==undefined){ S.rPer=+b.dataset.rper; S.rDia=''; S.rTope=60; pintarHist(); }
+  else if(b.dataset.rper!==undefined){ const v=b.dataset.rper; S.rPer=isNaN(+v)?v:+v; S.rDia=''; S.rTope=60; if(S.rPer==='todo'){ S.rAnio=''; S.rFoto=false; } pintarHist(); }
+  else if(b.dataset.ranio!==undefined){ S.rAnio=b.dataset.ranio; S.rDia=''; S.rTope=60; pintarHist(); }
   else if(b.dataset.rdia0){ S.rDia=''; pintarHist(); }
   else if(b.dataset.hper!==undefined){ S.hPer=b.dataset.hper; S.hDia=''; pintarHist(); }
   else if(b.dataset.hdia0){ S.hDia=''; pintarHist(); }
@@ -2240,13 +2301,55 @@ $('fTerm').onsubmit=async e=>{
 let DB=null;
 function abrirCola(){
   return new Promise(ok=>{
-    try{ const r=indexedDB.open('timco-taller',1);
-      r.onupgradeneeded=()=>r.result.createObjectStore('cola',{keyPath:'id'});
-      r.onsuccess=()=>{ DB=r.result; leerCola().then(ok); }; r.onerror=()=>ok(); }
+    try{ const r=indexedDB.open('timco-taller',2);     // 2.93: + 'cache' (lo último que vio cada usuario)
+      r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains('cola')) d.createObjectStore('cola',{keyPath:'id'});
+        if(!d.objectStoreNames.contains('cache')) d.createObjectStore('cache',{keyPath:'uid'}); };
+      r.onblocked=()=>ok(); setTimeout(ok,2500);       // otra pestaña vieja abierta: no se queda colgada
+      r.onsuccess=()=>{ DB=r.result; DB.onversionchange=()=>{ try{ DB.close(); }catch(_){} DB=null; }; leerCola().then(ok); }; r.onerror=()=>ok(); }
     catch(_){ ok(); }
   });
 }
 function tx(modo){ return DB.transaction('cola',modo).objectStore('cola'); }
+// ---------- 2.93 · Abrir al instante con lo último que vio ESTE usuario ----------
+// Se guarda en el celular, por usuario (nunca se muestra lo de otro), y se reemplaza apenas llega
+// lo nuevo de la nube. Al salir de la cuenta se borra. Más de 3 días: no se usa.
+const CACHE_CAMPOS=['me','tecs','tec','ord','trab','planes','plan','ace','flota','flotaU','cond','condF','ops','emp','reg','est','mov','cot','dic','prev','notas','porPend','reg_ok'];
+let cacheAl=0;
+function guardarCache(){
+  if(!DB||!S.me||!DB.objectStoreNames.contains('cache')||Date.now()-cacheAl<45000) return;
+  cacheAl=Date.now();
+  try{ const o={uid:S.uid, en:Date.now()}; for(const k of CACHE_CAMPOS) o[k]=S[k];
+    DB.transaction('cache','readwrite').objectStore('cache').put(o); }catch(_){}
+}
+function leerCache(){
+  return new Promise(ok=>{ try{ if(!DB||!DB.objectStoreNames.contains('cache')) return ok(null);
+    const q=DB.transaction('cache','readonly').objectStore('cache').get(S.uid);
+    q.onsuccess=()=>{ const c=q.result; ok(c&&c.uid===S.uid&&c.me&&c.me.id===S.uid&&Date.now()-c.en<3*86400000?c:null); }; q.onerror=()=>ok(null);
+  }catch(_){ ok(null); } });
+}
+function borrarCache(){ return new Promise(ok=>{ try{ if(!DB||!DB.objectStoreNames.contains('cache')) return ok(); const q=DB.transaction('cache','readwrite').objectStore('cache').clear(); q.onsuccess=q.onerror=()=>ok(); }catch(_){ ok(); } }); }
+function aplicarCache(c){
+  for(const k of CACHE_CAMPOS) if(c[k]!==undefined) S[k]=c[k];
+  if(!S.planes.some(p=>p.f===S.dia)){ const h=S.planes.filter(p=>p.hoy); S.dia=(h.length?h[h.length-1]:S.planes[0]||{}).f||''; }
+  $('dlFlota').innerHTML=Object.keys(S.flota||{}).map(p=>`<option value="${esc(p)}">`).join('');
+  $('dlTec').innerHTML=(S.tecs||[]).filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.nombre)}">`).join('');
+  $('yo').textContent = S.me ? (S.me.nombre + (S.me.es_admin ? ' · Administrador' : (S.me.especialidad ? ' · '+S.me.especialidad : ''))) : '';
+  S.deCache=true; live(false,'Actualizando'); $('live').classList.add('act');
+  listoParaVer(true); render();
+}
+// ---------- 2.93 · Adelantar lo que se va a pedir (en ratos libres, sin frenar la pantalla) ----------
+const ocioso = f => (window.requestIdleCallback ? requestIdleCallback(f,{timeout:4000}) : setTimeout(f,900));
+function precargar(){
+  if(!esAdm()) return;
+  ocioso(()=>{ if(!S.pend||Date.now()-(S.pendAl||0)>60000) cargarPend(); });
+  ocioso(()=>cargarPub('realizados'));
+  ocioso(()=>cargarPub('archivo'));
+}
+function precargaPestana(tab){
+  if(!S.listo||!esAdm()) return;
+  if(tab==='pend'||tab==='ord'){ if(!S.pend||Date.now()-(S.pendAl||0)>60000) cargarPend(); }
+  else if(tab==='hist') cargarPub('realizados');
+}
 function leerCola(){ return new Promise(ok=>{ if(!DB) return ok(); const q=tx('readonly').getAll(); q.onsuccess=()=>{ S.cola=(q.result||[]).filter(c=>!c.uid||c.uid===S.uid); ok(); }; q.onerror=()=>ok(); }); }
 function encolar(c){ c.uid=S.uid; return new Promise(ok=>{ if(!DB){ S.cola.push(c); return ok(); } const q=tx('readwrite').put(c); q.onsuccess=()=>leerCola().then(ok); q.onerror=()=>ok(); }); }
 function sacar(id){ return new Promise(ok=>{ if(!DB){ S.cola=S.cola.filter(x=>x.id!==id); return ok(); } const q=tx('readwrite').delete(id); q.onsuccess=()=>leerCola().then(ok); q.onerror=()=>ok(); }); }
@@ -2406,12 +2509,12 @@ async function cargarPub(clave){
   S.pubs[clave]={...(c||{}),cargando:true};
   const r=await sb.from('publicaciones').select('datos,actualizado').eq('clave',clave).maybeSingle();
   S.pubs[clave]={datos:(r.data&&r.data.datos)||null, act:r.data&&r.data.actualizado, al:Date.now(), err:!!r.error};
-  if(S.tab==='pend') pintarPend(); else if(S.tab==='hist' && clave==='realizados') pintarHist();
+  if(S.tab==='pend') pintarPend(); else if(S.tab==='hist' && (clave==='realizados'||clave.startsWith('archivo'))) pintarHist();
 }
 const ESP_NOM = c => CAT[c] || (c ? c.charAt(0)+c.slice(1).toLowerCase() : 'Sin categoría');
 function pintarHistorial(){
   const P=S.pubs.historial; if(!P||!P.datos){ cargarPub('historial');
-    $('pLista').innerHTML=`<div class="empty"><b>${P&&!P.cargando&&!P.datos?'Todavía no hay historial en la nube':'Cargando historial…'}</b>${P&&!P.cargando&&!P.datos?'El Generador lo sube en su próxima vuelta.':''}</div>`; $('pChips').innerHTML=''; return; }
+    $('pLista').innerHTML=P&&!P.cargando&&!P.datos?`<div class="empty"><b>Todavía no hay historial en la nube</b>El Generador lo sube en su próxima vuelta.</div>`:esqueleto(5,'Cargando historial…'); $('pChips').innerHTML=''; return; }
   cargarPub('historial');
   const b=sinT(S.bPend), base=(P.datos.u||[]).filter(h=>!b||sinT(h.p).includes(b)||sinT(h.x).includes(b)||sinT(h.q).includes(b));
   const cnt={}; base.forEach(h=>cnt[h.c||'']=(cnt[h.c||'']||0)+1);
@@ -2432,7 +2535,7 @@ function pintarHistorial(){
 const TEMA_IC={Documentos:'📄',Extintor:'🧯',Llantas:'🛞',Repsol:'⛽',Seguridad:'🩹',Carga:'📦'};
 function pintarAlertas(){
   const P=S.pubs.alertas; if(!P||!P.datos){ cargarPub('alertas');
-    $('pLista').innerHTML=`<div class="empty"><b>${P&&!P.cargando&&!P.datos?'Todavía no hay alertas en la nube':'Cargando alertas…'}</b>${P&&!P.cargando&&!P.datos?'El Generador las sube en su próxima vuelta.':''}</div>`; $('pChips').innerHTML=''; return; }
+    $('pLista').innerHTML=(P&&!P.cargando&&!P.datos?`<div class="empty"><b>Todavía no hay alertas en la nube</b>El Generador las sube en su próxima vuelta.`:esqueleto(5,'Cargando alertas…')+`<div hidden>`)+`</div>`; $('pChips').innerHTML=''; return; }
   cargarPub('alertas');
   const b=sinT(S.bPend), base=(P.datos.u||[]).filter(a=>!b||sinT(a.p).includes(b)||sinT(a.i).includes(b)||sinT(a.d).includes(b));
   const cnt={}; base.forEach(a=>cnt[a.t]=(cnt[a.t]||0)+1);
@@ -2618,7 +2721,7 @@ function pintarLote(){
   const raras=placas.filter(p=>Object.keys(S.flota).length&&!(p in S.flota));
   $('lPlN').textContent=placas.length?`${placas.length} placa(s)${raras.length?' · no están en la flota: '+raras.join(', '):''}`:'';
   if(!placas.length||!cats.length){ el.innerHTML=''; $('xOk').textContent='Generar'; return; }
-  if(!S.pend){ el.innerHTML='<div class="note">Cargando los pendientes…</div>'; return; }
+  if(!S.pend){ el.innerHTML=esqueleto(2,'Cargando los pendientes…'); return; }
   let nuevas=0, sumas=0, filas='';
   for(const p of placas) for(const c of cats){
     const ps=S.pend.filter(x=>x.placa===p&&x.estado==='ABIERTO'&&catDeEsp(x.especialidad)===c);
