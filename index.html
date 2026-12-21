@@ -196,6 +196,52 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
 .e-EN_CAMINO,.e-REGISTRADO{background:var(--warn-bg);color:var(--warn)}
 .e-ATENDIDO,.e-REMOLCADO{background:var(--ok-bg);color:var(--ok)}
 .e-CANCELADO{background:var(--surface-2);color:var(--muted);border:1px dashed var(--muted)}
+/* 2.92: al abrir no se pinta nada hasta saber quién es (antes salía vacío o con lo de otro) */
+#splash{display:none}
+body.cargando #splash{display:block}
+body.cargando main > section[data-p], body.cargando nav.tabs{display:none!important}
+.spin{width:28px;height:28px;margin:0 auto 10px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:gira .9s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+/* 2.92: visor de fotos flotante (antes abría otra página) */
+.vis{position:fixed;inset:0;z-index:40;background:rgba(6,10,16,.92);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.vis img{max-width:96vw;max-height:86vh;object-fit:contain;transform-origin:center center;will-change:transform;cursor:zoom-in;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.vis.zoom img{cursor:grab}
+.vis .vb{position:absolute;appearance:none;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:700 20px var(--f-body);width:46px;height:46px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(4px)}
+.vis .vb:hover{background:rgba(255,255,255,.26)}
+.vis .vx{top:calc(12px + env(safe-area-inset-top,0px));right:12px}
+.vis .vp{left:12px;top:50%;transform:translateY(-50%)}.vis .vn{right:12px;top:50%;transform:translateY(-50%)}
+.vis .vbar{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;color:#fff;font:600 13px var(--f-body)}
+.vis .vbar .vb{position:static;width:40px;height:40px;font-size:18px}
+.vis .vcap{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));left:16px;right:70px;color:#fff;font:500 14px var(--f-body);text-shadow:0 1px 3px #000}
+a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
+.ap-grid{display:grid;gap:12px}
+.ap-tecs{flex-wrap:wrap}.ap-tec{cursor:grab;touch-action:manipulation}.ap-tec .n{font-family:var(--f-body)}
+.ap-us{display:grid;gap:8px;max-height:52vh;overflow:auto;padding:2px}
+.ap-u{border:2px dashed var(--line);border-radius:12px;padding:10px;background:var(--surface);display:grid;gap:6px;cursor:pointer}
+.ap-u.sobre{border-color:var(--accent);background:var(--warn-bg)}.ap-u.arena{opacity:.75}
+.ap-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ap-h .meta{flex:1}
+.ap-as{display:flex;flex-wrap:wrap;gap:6px}.ap-as .pill{font-size:12px;text-transform:none;letter-spacing:0;padding:4px 4px 4px 10px}
+.ap-as .pill button{appearance:none;border:0;background:none;color:inherit;font:700 15px var(--f-body);cursor:pointer;padding:0 6px}
+@media (min-width:1000px){ .sheet.ancha{width:min(1100px,94vw)} .ap-grid{grid-template-columns:280px 1fr;align-items:start} .ap-tecs{flex-direction:column;align-items:stretch;max-height:52vh;overflow:auto} .ap-tec{display:flex;justify-content:space-between} }
+/* 2.92: versión de escritorio. En pantalla ancha las pestañas van a la izquierda, el contenido
+   usa el ancho (órdenes y listas en dos columnas) y las hojas salen como ventana al centro. */
+@media (min-width:1000px){
+  body{padding-bottom:24px;padding-left:216px;font-size:15.5px}
+  .wrap{max-width:1240px}
+  header .wrap{padding-block:12px}
+  nav.tabs{top:0;bottom:0;right:auto;width:216px;border-top:0;border-right:1px solid var(--line);padding:0}
+  nav.tabs::before{content:"TIMCO · Taller";display:block;font:700 22px var(--f-display);color:var(--fg);padding:18px 20px 10px}
+  nav.tabs .wrap{grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:min-content;padding:6px 10px;gap:4px;overflow:visible;max-width:none}
+  nav.tabs button{grid-template-columns:24px 1fr;justify-items:start;align-items:center;gap:12px;font:600 15px var(--f-body);padding:11px 12px;text-align:left}
+  nav.tabs .badge{position:static;margin-left:auto;grid-column:3}
+  nav.tabs button{grid-template-columns:24px 1fr auto}
+  main.wrap .list{grid-template-columns:repeat(auto-fill,minmax(440px,1fr));align-items:start}
+  .adm{grid-template-columns:repeat(auto-fit,minmax(220px,max-content))}
+  .sheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(760px,92vw);max-height:90vh;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .toast{bottom:24px}
+  .kpis{grid-template-columns:repeat(4,minmax(0,180px))}
+  .thumb{width:84px;height:84px}
+}
 </style>
 </head>
 <body>
@@ -226,11 +272,12 @@ input[type=text],input[type=date],input[type=time]{width:100%;border:1px solid v
   <main class="wrap">
     <div class="note" id="offline" hidden>Sin señal. Puedes ver todo; los cierres se guardan en el celular y se envían solos cuando vuelva la conexión.</div>
     <div class="note" id="cola" hidden></div>
+    <div class="empty" id="splash" role="status"><div class="spin"></div><b>Cargando tu información…</b><span id="splashTxt">Un momento.</span></div>
     <div class="note" id="noTec" hidden>Tu usuario no está registrado como técnico activo. Pide a Frank que te dé de alta.</div>
 
     <section id="pPlan" data-p="plan"></section>
     <section id="pOrd" data-p="ord" hidden>
-      <button class="btn primary" id="bGen" hidden style="width:100%;margin-bottom:10px">+ Generar orden de servicio</button>
+      <div class="adm" style="margin:0 0 10px"><button class="btn primary" id="bGen" hidden>+ Generar orden de servicio</button><button class="btn" id="bLote" hidden>📦 Órdenes por lote</button></div>
       <input type="search" class="buscar" id="bOrd" placeholder="Buscar placa u orden" aria-label="Buscar placa u orden">
       <div class="bar2"><div class="chips" id="chips"></div>
         <button class="chip" id="verCerr" aria-pressed="false">Ver cerradas</button></div>
@@ -448,6 +495,7 @@ const ERRORES = {
   TIPO_INVALIDO:'Elige el tipo de mantenimiento (S, M o L).', YA_EN_VALIDACION:'Esta unidad ya tiene un preventivo esperando validación. Actualiza la lista.',
   RECIENTE:'Esta unidad ya tuvo un preventivo validado hace menos de 15 días. Escribe por qué se repite.',
   FECHA_FUTURA:'La fecha no puede ser futura.', FECHA_INVALIDA:'La fecha es de hace más de 30 días.',
+  MUY_LARGO:'Son demasiadas placas o especialidades a la vez (hasta 80 placas).', FECHA_FUERA:'Elige un día entre ayer y una semana adelante.',
   FALTA_PEND_PREV:'Escribe el pendiente que encontraste (o marca «No»).', PEND_PREV_FALLO:'El preventivo ya se envió, pero un pendiente no se guardó. Pulsa Guardar otra vez (no se duplica).'
 };
 const S = { ord:[], trab:[], tec:{}, me:null, uid:null, plan:null, ace:null, esp:'TODAS', verCerradas:false,
@@ -474,6 +522,7 @@ async function arrancar(){
   const { data:{ session } } = await sb.auth.getSession();
   if(!session){ $('vLogin').hidden=false; $('vApp').hidden=true; return; }
   S.uid = session.user.id;
+  document.body.classList.add('cargando'); S.listo=false;
   $('vLogin').hidden=true; $('vApp').hidden=false;
   try { const { data:esTec } = await sb.rpc('es_tecnico'); $('noTec').hidden = !!esTec; } catch(_) {}
   await abrirCola(); await cargar(); suscribir(); enviarCola();
@@ -523,7 +572,23 @@ async function todo(armar){
     if(!r.data||r.data.length<1000) return {data:out,error:null};
   }
 }
-async function cargar(){
+// 2.92: una sola carga a la vez; si llega otro aviso mientras carga, se vuelve a cargar al terminar.
+// Así una respuesta vieja y lenta nunca pisa a una nueva (antes, a veces salía vacío o con lo de otro).
+let cargaEnCurso=null, cargaOtra=false;
+function cargar(){
+  if(cargaEnCurso){ cargaOtra=true; return cargaEnCurso; }
+  cargaEnCurso=(async()=>{ do{ cargaOtra=false; await cargarYa(); } while(cargaOtra); })().finally(()=>{ cargaEnCurso=null; });
+  return cargaEnCurso;
+}
+let reintento;
+function listoParaVer(ok){
+  if(S.listo) return;
+  if(ok){ S.listo=true; document.body.classList.remove('cargando'); clearTimeout(reintento); return; }
+  $('splashTxt').textContent=navigator.onLine?'No se pudo conectar. Reintentando…':'Sin señal. Se carga solo cuando vuelva.';
+  clearTimeout(reintento); reintento=setTimeout(cargar,4000);
+}
+async function cargarYa(){
+  const uidCarga=S.uid;
   try{
     const desdeReg=new Date(Date.now()-45*86400000).toISOString().slice(0,10);
     const [o,t,tc,pb,rg,es,np,tm,ct,pdic,pv] = await Promise.all([
@@ -544,7 +609,8 @@ async function cargar(){
       sb.from('planes_dictados').select('id,fecha,texto,estado,resultado,creado_nombre,creado_en,armado_en').order('id',{ascending:false}).limit(5),
       // 2.91: preventivos finalizados en el celular (si la nube aún no tiene el paso 25, no aparece el botón)
       simple()?Promise.resolve({data:[],error:{}}):sb.from('preventivos').select('*').gte('fecha',new Date(Date.now()-60*86400000).toISOString().slice(0,10)).order('creado_en',{ascending:false}).limit(400)]);
-    if(o.error||t.error) throw (o.error||t.error);
+    if(o.error||t.error||tc.error) throw (o.error||t.error||tc.error);
+    if(uidCarga!==S.uid) return;                       // cambió de usuario mientras cargaba
     S.ord=o.data||[]; S.trab=t.data||[];
     const tecs=tc.data||[]; S.tec=Object.fromEntries(tecs.map(x=>[x.id,x.nombre]));
     S.tecs=tecs; S.me=tecs.find(x=>x.id===S.uid)||null;
@@ -574,8 +640,9 @@ async function cargar(){
     $('dlTec').innerHTML=tecs.filter(x=>x.activo!==false).map(x=>`<option value="${esc(x.nombre)}">`).join('');
     $('yo').textContent = S.me ? (S.me.nombre + (S.me.es_admin ? ' · Administrador' : (S.me.especialidad ? ' · '+S.me.especialidad : ''))) : '';
     live(true,'En vivo'); await firmarFotos();
-  }catch(e){ live(false, navigator.onLine ? 'Sin conexión' : 'Sin señal'); }
-  render();
+    listoParaVer(true);
+  }catch(e){ live(false, navigator.onLine ? 'Sin conexión' : 'Sin señal'); listoParaVer(false); }
+  if(S.listo) render();
 }
 async function firmarFotos(){
   const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])])
@@ -614,6 +681,7 @@ function irA(tab){
   scrollTo(0,0); render();
 }
 function render(){
+  if(!S.listo) return;                                // 2.92: nada se pinta antes de saber quién entra
   const enCola=new Set(S.cola.map(c=>c.id));
   const pend=S.trab.filter(t=>{ const o=S.ord.find(o=>o.id===t.orden_id)||{}; return t.estado==='PENDIENTE' && !enCola.has(t.id) && !CERRADAS.includes(o.estado) && o.id && ordMia(o); }).length;
   $('nOrd').hidden=!pend; $('nOrd').textContent=pend;
@@ -640,7 +708,7 @@ function render(){
 const misEsps = () => { const e=sinT(S.me&&S.me.especialidad||''); return Object.keys(CAT).filter(k=>e.includes(k)); };
 function estW(w){
   if(w.xx) return 'x'; if(w.h) return 'h';
-  const e=w.i&&S.porPend['G-'+w.i];
+  const e=(w.pid&&S.porPend[w.pid])||(w.i&&S.porPend['G-'+w.i]);
   return e==='HECHO'?'h':e==='ANULADO'?'x':'';
 }
 function cuenta(pares){ let h=0,t=0; for(const w of pares){ const e=estW(w); if(e==='x') continue; t++; if(e==='h') h++; } return {h,t,p:t?Math.round(100*h/t):0}; }
@@ -662,14 +730,16 @@ function porCategoria(lista){
 }
 // 2.78: el administrador arma el plan escribiendo o dictando; el Generador lo arma y lo publica
 function barraDictado(){
-  if(!esAdm() || S.dic===null) return '';
+  if(!esAdm()) return '';
+  const bWeb=`<button class="btn primary" data-armar="1">🧩 Armar plan con placas</button>`;
+  if(S.dic===null) return `<div class="dic-bar">${bWeb}<span class="meta">sin pasar por la PC</span></div>`;
   const d=(S.dic||[])[0], t=d?String(d.creado_en||''):'';
   let est='';
   if(d){ const cu=`plan del ${esc(dia(String(d.fecha)))} · ${esc(hora(d.creado_en))}`;
     est = d.estado==='NUEVO' ? `<div class="dic-est">⏳ Mandado (${cu}). El Generador lo arma en unos minutos si está abierto.</div>`
         : d.estado==='ERROR' ? `<div class="dic-est mal">⚠️ No se pudo armar (${cu}): ${esc(d.resultado||'')}</div>`
         : (Date.now()-new Date(d.armado_en||t).getTime()<6*3600000) ? `<div class="dic-est ok">✅ Armado (${cu}). ${esc(d.resultado||'')}</div>` : ''; }
-  return `<div class="dic-bar"><button class="btn primary" data-dictar="1">🎙️ Armar plan</button><span class="meta">escrito o dictado</span></div>${est}`;
+  return `<div class="dic-bar">${bWeb}<button class="btn" data-dictar="1">🎙️ Dictar plan</button><span class="meta">el dictado lo arma la PC</span></div>${est}`;
 }
 function abrirDictado(){
   const hoy=hoyISO(), man=new Date(Date.now()+86400000), mf=man.getFullYear()+'-'+String(man.getMonth()+1).padStart(2,'0')+'-'+String(man.getDate()).padStart(2,'0');
@@ -693,11 +763,12 @@ $('fDic').onsubmit=async e=>{
 };
 function pintarPlan(){
   const el=$('pPlan');
-  if(!S.planes.length){ el.innerHTML=barraDictado()+`<div class="empty"><b>Sin plan del día</b>${esAdm()?'Ármalo con «🎙️ Armar plan» o desde la PC.':'Cuando Frank publique el plan aparece aquí.'}</div>`; return; }
+  if(!S.planes.length){ el.innerHTML=barraDictado()+`<div class="empty"><b>Sin plan del día</b>${esAdm()?'Ármalo con «🧩 Armar plan con placas», dictándolo o desde la PC.':'Cuando Frank publique el plan aparece aquí.'}</div>`; return; }
   const P=S.planes.find(p=>p.f===S.dia)||S.planes[0], adm=esAdm(), hoy=hoyISO();
   const futuro=P.f>hoy, R=P.res||{}; S.fPlan=P.f;
   let h=barraDictado()+`<div class="bar2"><div class="chips">`+S.planes.map(p=>`<button class="chip" data-dia="${esc(p.f)}" aria-pressed="${p.f===P.f}">${p.f===hoy?'Hoy':p.hoy?'Último · '+esc(dia(p.f)):esc(dia(p.f))}</button>`).join('')+`</div></div>`;
   h+=`<h2 class="sec">Plan del ${esc(dia(P.f))}</h2>`;
+  if(P.web&&adm) h+=`<p class="sub">Armado en Beta Taller${P.por?' por '+esc(P.por):''}. La PC lo trae en su próxima vuelta.</p>`;
   if(futuro||P.py) h+=`<div class="proy">PROYECTADO · puede cambiar si hay imprevistos</div>`;
   else if(P.f<hoy) h+=`<div class="proy">${P.hoy?'Todavía no se publica el plan de hoy: este es el último que llegó.':'Plan pasado: así quedó el avance de ese día.'}</div>`;
   // ¿De quién se mira el plan?
@@ -744,7 +815,7 @@ function pintarPlan(){
   // Cada técnico ve SOLO lo suyo (2.57): su fila; el administrador ve a todos.
   const gente=(P.cg||[]).filter(g=>adm||esYo(g.n));
   if(gente.length){
-    h+=`<h2 class="sec">${adm?'Quién atiende':'Tu jornada'}</h2><div class="orden">`+gente.map(g=>`<div class="per${esYo(g.n)?' yo':''}"><b>${esc(g.n)}</b><span class="meta">${g.h||0}/${g.hd||0} h</span>
+    h+=`<h2 class="sec">${adm?'Quién atiende':'Tu jornada'}</h2><div class="orden">`+gente.map(g=>`<div class="per${esYo(g.n)?' yo':''}"><b>${esc(g.n)}</b><span class="meta">${g.hd?`${g.h||0}/${g.hd} h`:`${g.t||0} trabajo(s)`}</span>
       <small>${esc(CAT[g.c]||g.c||'')} · ${(g.r||[]).length?(g.r||[]).map((p,i)=>`${i+1}· ${esc(p)}`).join('  '):'sin unidad asignada'}</small></div>`).join('')+`</div>`;
   }
   if(adm&&(P.av||[]).length) h+=`<h2 class="sec">Ojo con esto</h2>`+P.av.map(a=>`<div class="note">${esc(a)}</div>`).join('');
@@ -806,7 +877,7 @@ const espsMias = () => Object.entries(CAT).filter(([k])=>esAdm()||misEsps().incl
 // Cada técnico ve solo las órdenes de su especialidad (además de la regla de la nube).
 const ordMia = o => esAdm() || misEsps().includes(sinT(o.especialidad)) || S.trab.some(t=>t.orden_id===o.id&&t.cerrado_por===S.uid);
 function pintarOrdenes(){
-  $('bGen').hidden=!(esAdm()||puede('crea_ordenes'));
+  $('bGen').hidden=!(esAdm()||puede('crea_ordenes')); $('bLote').hidden=!esAdm();
   // 2.65: el administrador ve si una orden abierta dejó fuera pendientes nuevos de su placa
   if(esAdm()&&(!S.pend||Date.now()-S.pendAl>60000)&&!S.pendCargando){ S.pendCargando=true; cargarPend().finally(()=>{ S.pendCargando=false; }); }
   const fuera=o=>esAdm()&&S.pend&&!CERRADAS.includes(o.estado)?S.pend.filter(p=>p.estado==='ABIERTO'&&p.placa===o.placa&&p.especialidad===o.especialidad).length:0;
@@ -824,7 +895,7 @@ function pintarOrdenes(){
   $('lista').innerHTML=vis.map(o=>{ const ts=trDe(o.id).filter(t=>t.estado!=='NO_TRABAJADO'), r=ts.filter(t=>t.estado!=='PENDIENTE'||enCola.has(t.id)).length, op=S.open.has(o.id);
     return `<article class="orden" id="o-${esc(o.id)}"><button class="ohead" data-o="${esc(o.id)}" aria-expanded="${op}">
       <span class="plate">${esc(o.placa)}</span>
-      <span class="ot"><b>${esc(o.id)}</b><small>${esc(o.especialidad)} · ${esc(o.unidad||'')} · Emitida ${esc(dia(o.emitida))} · <span class="pill o-${esc(o.estado)}">${OEST[o.estado]||''}</span></small></span>
+      <span class="ot"><b>${esc(o.id)}</b><small>${esc(o.especialidad)} · ${esc(o.unidad||'')} · Emitida ${esc(dia(o.emitida))} · <span class="pill o-${esc(o.estado)}">${OEST[o.estado]||''}</span>${o.auto_actualizar&&!CERRADAS.includes(o.estado)?' <span class="pill s-OK" title="Los pendientes nuevos entran solos">🔄 se actualiza sola</span>':''}</small></span>
       <span class="prog">${ts.length?`${r}/${ts.length}`:regsDe(o.id).length?`${regsDe(o.id).length} anotado(s)`:'en blanco'}</span></button>
       ${fuera(o)?`<div class="note" style="margin:0 12px 10px">⚠ <b>${fuera(o)} pendiente(s) nuevo(s)</b> de ${esc(o.placa)} (${esc(o.especialidad)}) no están en esta orden. <button class="btn primary sm" data-act="${esc(o.placa)}" data-act-esp="${esc(o.especialidad)}">Actualizar la orden</button></div>`:''}
       ${op?ts.map(t=>item(t,enCola.get(t.id))).join(''):''}
@@ -833,7 +904,7 @@ function pintarOrdenes(){
       ${op&&esAdm()&&ts.some(t=>t.estado==='PENDIENTE'&&!enCola.has(t.id))?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-oc="${esc(o.id)}" data-ov="HECHO">Finalizar toda la orden</button><button class="btn sm" data-oc="${esc(o.id)}" data-ov="ANULADO">Anular toda la orden</button></div>`:''}
       ${op?anotadosEn(o.id):''}
       ${op&&!CERRADAS.includes(o.estado)?`<div class="item"><span></span><div><button class="btn sm" data-ra="${esc(o.id)}" data-rp="${esc(o.placa)}" data-re="${esc(o.especialidad||'')}">+ Añadir trabajo a esta orden</button></div></div>`:''}
-      ${op&&esAdm()?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-pdf="${esc(o.id)}">Descargar PDF</button><button class="btn sm" data-pdfs="${esc(o.id)}">Compartir / Imprimir</button></div>`:''}</article>`; }).join('');
+      ${op&&esAdm()?`<div class="item" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-pdf="${esc(o.id)}">Descargar PDF</button><button class="btn sm" data-pdfs="${esc(o.id)}">Compartir / Imprimir</button>${!CERRADAS.includes(o.estado)&&'auto_actualizar' in o?`<button class="btn sm" data-oauto="${esc(o.id)}" data-on="${o.auto_actualizar?0:1}">${o.auto_actualizar?'🔄 Que ya no se actualice sola':'🔄 Que se actualice sola'}</button>`:''}</div>`:''}</article>`; }).join('');
 }
 // 2.63: lo que antes se anotó «como hecho» desde una orden (registro aparte) también se ve en ella
 const regsDe = oid => (S.reg||[]).filter(r=>r.orden_id===oid && r.tipo==='REALIZADO');
@@ -865,7 +936,7 @@ $('fAdd').onsubmit = async e => {
 };
 function miniaturas(t){
   const fs=[t.foto_path,...(t.fotos||[])].filter(p=>p&&S.urls[p]);
-  return fs.length?`<span class="meta">${fs.map(p=>`<a href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(S.urls[p])}" alt="Foto del cierre"></a>`).join('')}</span>`:'';
+  return fs.length?`<span class="meta">${fs.map(p=>`<a class="vfoto" href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(S.urls[p])}" alt="Foto del cierre"></a>`).join('')}</span>`:'';
 }
 function item(t, cola){
   const estado = cola ? 'COLA' : t.estado;
@@ -1120,7 +1191,7 @@ function pintarReal(el){
     html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(r.p))}</span><div class="ib">
       <span class="desc">${esc(r.x)}</span>${r.d?`<span class="meta">${esc(r.d)}</span>`:''}
       <span class="meta"><span class="pill e-HECHO">${esc(ESP_NOM(r.c))}</span>${r.a?`<span>${esc(nomOp(r.a))}</span>`:''}${r.r&&r.r!==r.f?`<span>reportado ${esc(dia(r.r))}</span>`:''}${(r.fs||[]).length?`<span>${r.fs.length} foto(s)</span>`:''}</span>
-      ${fs.length?`<span class="meta">${fs.map(x=>`<a href="${esc(S.urls[x[0]])}" target="_blank" rel="noopener" title="${x[1]==='A'?'Antes (reporte)':'Después (trabajo hecho)'}"><img class="thumb" src="${esc(S.urls[x[0]])}" alt="${x[1]==='A'?'Foto de antes':'Foto de después'}" loading="lazy"${x[1]==='A'?' style="opacity:.8"':''}></a>`).join('')}</span>`:''}
+      ${fs.length?`<span class="meta">${fs.map(x=>`<a class="vfoto" href="${esc(S.urls[x[0]])}" target="_blank" rel="noopener" title="${x[1]==='A'?'Antes (reporte)':'Después (trabajo hecho)'}"><img class="thumb" src="${esc(S.urls[x[0]])}" alt="${x[1]==='A'?'Foto de antes':'Foto de después'}" loading="lazy"${x[1]==='A'?' style="opacity:.8"':''}></a>`).join('')}</span>`:''}
     </div></div>`;
   }
   el.innerHTML=h+html+`</div>`+(vis.length>tope?`<div class="adm"><button class="btn" id="rMas">Ver más (${vis.length-tope} más)</button></div>`:'');
@@ -1219,10 +1290,10 @@ async function cargarMisPend(){
   if(r.error) return;
   S.misPend=r.data||[]; if(S.tab==='hist'&&!S.histReal) pintarHist();
 }
-function hojaSimple(titulo, cuerpo, ok){
+function hojaSimple(titulo, cuerpo, ok, txtOk){
   let sh=$('shX'); if(!sh){ sh=document.createElement('div'); sh.id='shX'; document.body.appendChild(sh); }
   sh.innerHTML=`<div class="sheet-bg" data-xc="1"></div><div class="sheet" role="dialog" aria-modal="true"><form class="wrap frm" id="fX"><h3>${esc(titulo)}</h3>${cuerpo}
-    <div class="err" id="xErr" role="alert"></div><div class="actions"><button class="btn" type="button" data-xc="1">Cancelar</button><button class="btn primary" type="submit" id="xOk">Guardar</button></div></form></div>`;
+    <div class="err" id="xErr" role="alert"></div><div class="actions"><button class="btn" type="button" data-xc="1">Cancelar</button><button class="btn primary" type="submit" id="xOk">${esc(txtOk||'Guardar')}</button></div></form></div>`;
   sh.hidden=false; S.x={files:[]};
   sh.querySelectorAll('[data-xc]').forEach(b=>b.onclick=()=>{ sh.hidden=true; });
   const fotos=()=>{ const el=$('xFotos'); if(el) el.innerHTML=S.x.files.map((f,i)=>`<span class="ft"><img src="${URL.createObjectURL(f)}" alt="Foto ${i+1}"><button type="button" data-xq="${i}" aria-label="Quitar foto">×</button></span>`).join('')+(S.x.files.length?` <span class="meta">${S.x.files.length} de ${S.x.max||MAX_FOTOS}</span>`:''); };
@@ -1329,7 +1400,7 @@ function prevTarjeta(p){
     <span class="meta"><span style="color:${cKm}">● Km ${p.km_no_marca?'(el tablero no marca)':esc(miles(p.km))}${ke!=null?` · esperado ≈ ${esc(miles(ke))}${dif!=null?` (${dif>0?'+':''}${esc(miles(dif))})`:''}`:''}</span>${p.motor?`<span style="color:${cGa}">● ${esc(p.galones)} gal</span>`:''}</span>
     ${p.motivo_repetido?`<span class="meta">Se repite: ${esc(p.motivo_repetido)}</span>`:''}
     ${p.detalles?`<span class="meta">“${esc(p.detalles)}”</span>`:''}
-    ${fotos.length?`<span class="meta">${fotos.map((x,i)=>`<a href="${esc(S.urls[x])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(S.urls[x])}" alt="${x===p.foto_tablero?'Foto del tablero':'Foto '+i}"></a>`).join('')}</span>`:''}
+    ${fotos.length?`<span class="meta">${fotos.map((x,i)=>`<a class="vfoto" href="${esc(S.urls[x])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(S.urls[x])}" alt="${x===p.foto_tablero?'Foto del tablero':'Foto '+i}"></a>`).join('')}</span>`:''}
     <div class="chips"><button class="chip" data-pvv="${esc(p.id)}">✅ Validar</button><button class="chip" data-pvr="${esc(p.id)}">✖ Rechazar</button></div>
   </div></div></article>`;
 }
@@ -1659,7 +1730,7 @@ function pintarCot(){
   if(!xs.length) h+=`<div class="empty"><b>Sin cotizaciones</b>${adm?'Cuando un técnico registre una, aparece aquí para revisarla.':'Usa «+ Nueva cotización» para enviar la primera.'}</div>`;
   else h+=`<div class="list">`+xs.map(c=>{
     const [et,ec]=COT_E[c.estado]||[c.estado,''], mia=c.creado_por===S.uid, abierto=f.id===c.id;
-    const fotos=(c.fotos||[]).map(p=>S.urls[p]?`<a href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img src="${esc(S.urls[p])}" alt="Foto de la cotización"></a>`:'').join('');
+    const fotos=(c.fotos||[]).map(p=>S.urls[p]?`<a class="vfoto" href="${esc(S.urls[p])}" target="_blank" rel="noopener"><img src="${esc(S.urls[p])}" alt="Foto de la cotización"></a>`:'').join('');
     const ult=(c.pasos||[]).slice(-1)[0]||{};
     let acc='';
     if(adm&&c.estado==='EN_REVISION'&&!abierto) acc=`<div class="chips" style="flex-wrap:wrap"><button class="btn primary sm" data-ca="APROBAR" data-cid="${esc(c.id)}">✅ Aprobar y crear orden</button>
@@ -1928,6 +1999,9 @@ document.addEventListener('click',e=>{
   else if(b.dataset.u){ const k=(b.dataset.ab?'c':'')+b.dataset.u; S.open.has(k)?S.open.delete(k):S.open.add(k); pintarPlan(); }
   else if(b.dataset.nota) abrirNota(b.dataset.nota);
   else if(b.dataset.dictar) abrirDictado();
+  else if(b.dataset.armar) abrirArmar();
+  else if(b.id==='bLote') abrirLote();
+  else if(b.dataset.oauto) ordenAuto(b.dataset.oauto, b.dataset.on==='1', b);
   else if(b.dataset.dia){ S.dia=b.dataset.dia; pintarPlan(); }
   else if(b.dataset.vt!==undefined){ S.verTec=b.dataset.vt; pintarPlan(); }
   else if(b.dataset.vc){ S.verCat=b.dataset.vc; pintarPlan(); }
@@ -2173,8 +2247,8 @@ function abrirCola(){
   });
 }
 function tx(modo){ return DB.transaction('cola',modo).objectStore('cola'); }
-function leerCola(){ return new Promise(ok=>{ if(!DB) return ok(); const q=tx('readonly').getAll(); q.onsuccess=()=>{ S.cola=q.result||[]; ok(); }; q.onerror=()=>ok(); }); }
-function encolar(c){ return new Promise(ok=>{ if(!DB){ S.cola.push(c); return ok(); } const q=tx('readwrite').put(c); q.onsuccess=()=>leerCola().then(ok); q.onerror=()=>ok(); }); }
+function leerCola(){ return new Promise(ok=>{ if(!DB) return ok(); const q=tx('readonly').getAll(); q.onsuccess=()=>{ S.cola=(q.result||[]).filter(c=>!c.uid||c.uid===S.uid); ok(); }; q.onerror=()=>ok(); }); }
+function encolar(c){ c.uid=S.uid; return new Promise(ok=>{ if(!DB){ S.cola.push(c); return ok(); } const q=tx('readwrite').put(c); q.onsuccess=()=>leerCola().then(ok); q.onerror=()=>ok(); }); }
 function sacar(id){ return new Promise(ok=>{ if(!DB){ S.cola=S.cola.filter(x=>x.id!==id); return ok(); } const q=tx('readwrite').delete(id); q.onsuccess=()=>leerCola().then(ok); q.onerror=()=>ok(); }); }
 let enviando=false;
 async function enviarCola(){
@@ -2503,6 +2577,242 @@ async function entregarPDF(oid, compartir, btn, armada){
   finally{ if(btn){ btn.disabled=false; btn.textContent=txt; } }
 }
 
+// ---------- 2.92 · Órdenes por lote ----------
+// El administrador pega varias placas y elige especialidades. La nube hace todo en una sola llamada:
+// suma a la orden abierta, saca una nueva o no hace nada si no hay pendientes (nunca en blanco).
+// «Que se actualicen solas»: todo pendiente nuevo de esa placa y especialidad entra solo a la orden.
+const PLACA_RX=/\b([A-Z0-9]{3})[\s-]?(\d{3})\b/g;
+function leerPlacas(t){
+  const out=[]; for(const m of sinT(t).matchAll(PLACA_RX)){ const p=m[1]+'-'+m[2]; if(!out.includes(p)) out.push(p); }
+  return out;
+}
+const catDeEsp = e => { const x=sinT(e); return Object.keys(CAT).find(k=>k===x||sinT(CAT[k])===x)||x; };
+function abrirLote(){
+  if(!esAdm()) return;
+  S.lote={cats:new Set(), auto:true};
+  if(!S.pend||Date.now()-(S.pendAl||0)>60000) cargarPend().then(()=>{ if(!$('shX').hidden&&$('lPrev')) pintarLote(); });
+  hojaSimple('Órdenes por lote', `<p class="sub" style="margin:0">Pega las placas (una por línea, con comas o espacios) y elige las especialidades. Si la placa ya tiene una orden abierta de esa especialidad, los pendientes nuevos se suman a esa orden; si no tiene pendientes, no se genera nada.</p>
+    <div><label class="lb" for="lPl">Placas</label><textarea id="lPl" placeholder="BAI-908&#10;C6T-993, D9M-290" style="min-height:110px"></textarea><span class="meta" id="lPlN"></span></div>
+    <div><label class="lb">Especialidades</label><div class="chips" id="lCats" style="flex-wrap:wrap">${Object.entries(CAT).map(([k,v])=>`<button type="button" class="chip" data-lc="${k}" aria-pressed="false">${v}</button>`).join('')}<button type="button" class="chip" data-lc="*">Todas</button></div></div>
+    <label class="chip" style="display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:10px 12px;white-space:normal"><input type="checkbox" id="lAuto" checked style="width:20px;height:20px;flex:none"> <span><b>Que se actualicen solas</b><br><span class="sub">Si aparece un pendiente nuevo de esa placa y especialidad, entra solo a la orden mientras siga abierta.</span></span></label>
+    <div id="lPrev"></div>`, async()=>{
+      const placas=leerPlacas($('lPl').value), esps=[...S.lote.cats].map(k=>CAT[k]||k);
+      if(!placas.length) throw new Error('FALTA_PLACA'); if(!esps.length) throw new Error('FALTA_ESPECIALIDAD');
+      $('xOk').textContent='Generando…';
+      const q=await sb.rpc('generar_ordenes_lote',{p_placas:placas, p_especialidades:esps, p_auto:$('lAuto').checked});
+      if(q.error) throw q.error;
+      await cargar(); S.pendAl=0; cargarPend();
+      const items=(q.data&&q.data.items)||[]; setTimeout(()=>resultadoLote(items),0);   // la hoja del lote se cierra primero
+    }, 'Generar');
+  $('lPl').oninput=pintarLote; $('lAuto').onchange=pintarLote;
+  $('lCats').onclick=e=>{ const b=e.target.closest('[data-lc]'); if(!b) return; const k=b.dataset.lc;
+    if(k==='*'){ const todas=S.lote.cats.size===Object.keys(CAT).length; S.lote.cats=new Set(todas?[]:Object.keys(CAT)); }
+    else S.lote.cats.has(k)?S.lote.cats.delete(k):S.lote.cats.add(k);
+    $('lCats').querySelectorAll('[data-lc]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.lc==='*'?S.lote.cats.size===Object.keys(CAT).length:S.lote.cats.has(x.dataset.lc)));
+    pintarLote(); };
+  pintarLote(); setTimeout(()=>$('lPl').focus(),50);
+}
+function pintarLote(){
+  const el=$('lPrev'); if(!el) return;
+  const placas=leerPlacas($('lPl').value), cats=[...S.lote.cats];
+  const raras=placas.filter(p=>Object.keys(S.flota).length&&!(p in S.flota));
+  $('lPlN').textContent=placas.length?`${placas.length} placa(s)${raras.length?' · no están en la flota: '+raras.join(', '):''}`:'';
+  if(!placas.length||!cats.length){ el.innerHTML=''; $('xOk').textContent='Generar'; return; }
+  if(!S.pend){ el.innerHTML='<div class="note">Cargando los pendientes…</div>'; return; }
+  let nuevas=0, sumas=0, filas='';
+  for(const p of placas) for(const c of cats){
+    const ps=S.pend.filter(x=>x.placa===p&&x.estado==='ABIERTO'&&catDeEsp(x.especialidad)===c);
+    const ab=S.ord.find(o=>o.placa===p&&!CERRADAS.includes(o.estado)&&catDeEsp(o.especialidad)===c);
+    const txt=ab?(ps.length?`se suman ${ps.length} a <b>${esc(ab.id)}</b>`:`<b>${esc(ab.id)}</b> ya está al día`):ps.length?`<b>orden nueva</b> con ${ps.length} trabajo(s)`:'sin pendientes · no se genera';
+    if(ab&&ps.length) sumas++; else if(!ab&&ps.length) nuevas++;
+    filas+=`<div class="per"><b><span class="plate" style="font-size:12px">${esc(p)}</span> ${esc(CAT[c]||c)}</b><span class="meta">${txt}</span></div>`;
+  }
+  el.innerHTML=`<label class="lb">Vista previa</label><div class="orden" style="max-height:38vh;overflow:auto">${filas}</div>`;
+  $('xOk').textContent=nuevas||sumas?`Generar (${nuevas} nueva(s)${sumas?', '+sumas+' actualizada(s)':''})`:'Generar';
+}
+function resultadoLote(items){
+  const nom={NUEVA:'Orden nueva',SUMADA:'Se le sumaron',AL_DIA:'Ya estaba al día',SIN_PENDIENTES:'Sin pendientes'};
+  const conOrden=items.filter(x=>x.orden&&(x.accion==='NUEVA'||x.accion==='SUMADA'));
+  hojaSimple('Órdenes por lote · listo', `<div class="gen-ok">${conOrden.filter(x=>x.accion==='NUEVA').length} orden(es) nueva(s) · ${conOrden.filter(x=>x.accion==='SUMADA').length} actualizada(s)</div>
+    <div class="orden">${items.map(x=>`<div class="per"><b><span class="plate" style="font-size:12px">${esc(x.placa)}</span> ${esc(x.especialidad)}</b>
+      <span class="meta">${esc(nom[x.accion]||x.accion)}${x.trabajos?' · '+x.trabajos+' trabajo(s)':''}</span>
+      ${x.orden?`<small>${esc(x.orden)} ${x.accion!=='SIN_PENDIENTES'?`<button type="button" class="btn sm" data-lpdf="${esc(x.orden)}">PDF</button>`:''}</small>`:''}</div>`).join('')}</div>`, async()=>{}, 'Listo');
+  $('shX').querySelector('.sheet').addEventListener('click',e=>{ const b=e.target.closest('[data-lpdf]'); if(b) entregarPDF(b.dataset.lpdf, false, b); });
+}
+async function ordenAuto(oid, on, btn){
+  if(btn) btn.disabled=true;
+  const q=await sb.rpc('orden_auto',{p_orden:oid, p_auto:on});
+  if(btn) btn.disabled=false;
+  if(q.error) return toast(esRed(q.error)?'Sin señal: inténtalo de nuevo.':(ERRORES[codigoDe(q.error)]||'No se pudo cambiar.'));
+  toast(on?`${oid} se actualiza sola${q.data&&q.data.trabajos?`: entraron ${q.data.trabajos} pendiente(s)`:''}.`:`${oid} ya no se actualiza sola.`); cargar();
+}
+
+// ---------- 2.92 · Armar el plan del día aquí (sin la PC) ----------
+// Pegas las placas, arrastras (o tocas) a cada responsable sobre su unidad y publicas. Los técnicos lo
+// ven al instante. El Generador lo trae a su base en su vuelta y lo vuelve a publicar con lo suyo.
+function tecsPlan(){ return (S.tecs||[]).filter(t=>t.activo!==false&&!t.es_admin).sort((a,b)=>String(a.nombre).localeCompare(b.nombre)); }
+const catsTec = t => { const e=sinT(t&&t.especialidad||''); return Object.keys(CAT).filter(k=>e.includes(k)); };
+function abrirArmar(){
+  if(!esAdm()) return;
+  const hoy=hoyISO(), f=(S.dia&&S.dia>=hoy)?S.dia:hoy;
+  S.ap={f, u:[], sel:''};
+  cargarArmarDe(f);
+  if(!S.pend||Date.now()-(S.pendAl||0)>60000) cargarPend().then(()=>{ if($('apU')) pintarArmar(); });
+  const max=new Date(Date.now()+7*86400000), mx=max.getFullYear()+'-'+String(max.getMonth()+1).padStart(2,'0')+'-'+String(max.getDate()).padStart(2,'0');
+  hojaSimple('Armar el plan del día', `<div class="dos" style="display:grid;grid-template-columns:1fr 2fr;gap:10px">
+      <div><label class="lb" for="apF">Día</label><input type="date" id="apF" value="${esc(f)}" min="${esc(hoy)}" max="${esc(mx)}"></div>
+      <div><label class="lb" for="apPl">Placas (pega varias)</label><textarea id="apPl" style="min-height:46px" placeholder="BAI-908, C6T-993…"></textarea></div></div>
+    <div class="ap-grid">
+      <div><label class="lb">Responsables <span class="sub" style="text-transform:none;letter-spacing:0">· arrástralos a la unidad, o toca uno y luego la unidad</span></label><div class="chips ap-tecs" id="apT"></div></div>
+      <div><label class="lb">Unidades del plan</label><div id="apU" class="ap-us"></div></div>
+    </div>`, publicarArmar, 'Publicar plan');
+  $('shX').querySelector('.sheet').classList.add('ancha');
+  $('apF').onchange=()=>{ S.ap.f=$('apF').value||hoy; cargarArmarDe(S.ap.f); pintarArmar(); };
+  $('apPl').oninput=()=>{ const ps=leerPlacas($('apPl').value); let n=0;
+    for(const p of ps) if(!S.ap.u.some(u=>u.p===p)){ S.ap.u.push({p, z:'TALLER', as:[]}); n++; }
+    if(n&&/[\s,;]$/.test($('apPl').value)) $('apPl').value='';
+    pintarArmar(); };
+  $('apPl').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('apPl').value=''; } };
+  const sh=$('shX').querySelector('.sheet');      // la hoja se rehace cada vez: sus escuchas no se acumulan
+  sh.addEventListener('click',e=>{
+    const t=e.target.closest('[data-apt]'), q=e.target.closest('[data-apq]'), x=e.target.closest('[data-apx]'), z=e.target.closest('[data-apz]'), u=e.target.closest('[data-apu]');
+    if(t){ S.ap.sel=S.ap.sel===t.dataset.apt?'':t.dataset.apt; pintarArmar(); return; }
+    if(x){ const un=S.ap.u.find(v=>v.p===x.dataset.apx); if(un) un.as=un.as.filter(n=>n!==x.dataset.apn); pintarArmar(); return; }
+    if(q){ S.ap.u=S.ap.u.filter(v=>v.p!==q.dataset.apq); pintarArmar(); return; }
+    if(z){ const un=S.ap.u.find(v=>v.p===z.dataset.apz); if(un) un.z=un.z==='TALLER'?'ARENA':'TALLER'; pintarArmar(); return; }
+    if(u&&S.ap.sel){ asignarAp(u.dataset.apu, S.ap.sel); return; }
+  });
+  sh.addEventListener('dragstart',e=>{ const t=e.target.closest('[data-apt]'); if(t){ e.dataTransfer.setData('text/plain',t.dataset.apt); e.dataTransfer.effectAllowed='copy'; } });
+  sh.addEventListener('dragover',e=>{ const u=e.target.closest('[data-apu]'); if(u){ e.preventDefault(); u.classList.add('sobre'); } });
+  sh.addEventListener('dragleave',e=>{ const u=e.target.closest('[data-apu]'); if(u) u.classList.remove('sobre'); });
+  sh.addEventListener('drop',e=>{ const u=e.target.closest('[data-apu]'); if(!u) return; e.preventDefault(); u.classList.remove('sobre');
+    const n=e.dataTransfer.getData('text/plain'); if(n) asignarAp(u.dataset.apu, n); });
+  pintarArmar();
+}
+function cargarArmarDe(f){
+  const P=(S.planes||[]).find(p=>p.f===f);
+  S.ap.u=P?(P.u||[]).map(u=>({p:u.p, z:u.z==='ARENA'?'ARENA':'TALLER', as:[...(u.as||[])]})):[];
+}
+function asignarAp(placa, nombre){
+  const un=S.ap.u.find(v=>v.p===placa); if(!un) return;
+  if(!un.as.some(n=>mismoNombre(n,nombre))) un.as.push(nombre);
+  if(un.z==='ARENA') un.z='TALLER';
+  pintarArmar();
+}
+function pendDe(placa){ return (S.pend||[]).filter(x=>x.placa===placa&&(x.estado==='ABIERTO'||x.estado==='EN_ORDEN')); }
+function pintarArmar(){
+  const T=$('apT'), U=$('apU'); if(!T||!U) return;
+  const carga={}; for(const u of S.ap.u) for(const n of u.as) carga[n]=(carga[n]||0)+1;
+  T.innerHTML=tecsPlan().map(t=>`<button type="button" class="chip ap-tec" draggable="true" data-apt="${esc(t.nombre)}" aria-pressed="${S.ap.sel===t.nombre}">${esc(t.nombre)}<span class="n">${esc((catsTec(t).map(k=>CAT[k]).join('/')||t.especialidad||'').slice(0,22))}${carga[t.nombre]?' · '+carga[t.nombre]:''}</span></button>`).join('')||'<span class="meta">No hay técnicos activos.</span>';
+  if(!S.ap.u.length){ U.innerHTML=`<div class="empty" style="margin:0"><b>Sin unidades</b>Pega las placas arriba.</div>`; return; }
+  U.innerHTML=S.ap.u.map(u=>{
+    const ps=pendDe(u.p), por={}; for(const x of ps){ const c=catDeEsp(x.especialidad); por[c]=(por[c]||0)+1; }
+    const crit=ps.filter(x=>(x.criticidad||0)>=8).length;
+    return `<div class="ap-u${u.z==='ARENA'?' arena':''}" data-apu="${esc(u.p)}">
+      <div class="ap-h"><span class="plate">${esc(u.p)}</span><span class="meta">${ps.length} pendiente(s)${crit?` · <b style="color:var(--crit)">${crit} críticos</b>`:''}${S.pend?'':' · cargando…'}</span>
+        <button type="button" class="chip" data-apz="${esc(u.p)}" title="Cambiar zona">${u.z==='ARENA'?'🅰 Arena':'🔧 Taller'}</button><button type="button" class="btn sm" data-apq="${esc(u.p)}" aria-label="Quitar ${esc(u.p)}">✕</button></div>
+      <div class="meta">${Object.entries(por).map(([c,n])=>`<span>${esc(CAT[c]||c)} ${n}</span>`).join(' · ')||'sin pendientes en la nube'}</div>
+      <div class="ap-as">${u.as.map(n=>`<span class="pill tec">${esc(n)} <button type="button" data-apx="${esc(u.p)}" data-apn="${esc(n)}" aria-label="Quitar a ${esc(n)}">×</button></span>`).join('')||`<span class="meta">${S.ap.sel?'Toca aquí para asignar a '+esc(S.ap.sel):'Suelta aquí a su responsable'}</span>`}</div></div>`; }).join('');
+  const sin=S.ap.u.filter(u=>u.z==='TALLER'&&!u.as.length).length;
+  $('xOk').textContent=`Publicar plan (${S.ap.u.length})`;
+  $('xErr').textContent=sin?`${sin} unidad(es) en taller sin responsable.`:'';
+}
+function diaDePlan(){
+  const hoy=hoyISO(), dias=f=>Math.max(1,Math.floor((new Date(hoy+'T12:00:00')-new Date(String(f).slice(0,10)+'T12:00:00'))/86400000)+1);
+  const tecs=tecsPlan(), porNombre=n=>tecs.find(t=>mismoNombre(t.nombre,n)), TOPE=12;
+  const u=S.ap.u.map(x=>{
+    const ps=pendDe(x.p).map(p=>({c:catDeEsp(p.especialidad), k:p.criticidad||5, d:dias(p.primer_reporte), x:p.descripcion,
+          i:String(p.id).startsWith('G-')?String(p.id).slice(2):'', pid:p.id, h:0, xx:0}))
+      .sort((a,b)=>b.k-a.k||b.d-a.d);
+    const ord=S.ord.find(o=>o.placa===x.p&&!CERRADAS.includes(o.estado));
+    const p0=pendDe(x.p)[0], ti={T:'TRACTO',C:'CARRETA'}[S.flota[x.p]]||((p0&&p0.unidad)||'');
+    return {p:x.p, z:x.z, ti, n:ps.length, c:ps.filter(w=>w.k>=8).length, k:ps.reduce((m,w)=>Math.max(m,w.k),0), d:ps.reduce((m,w)=>Math.max(m,w.d),0),
+            o:ord?ord.id:'', as:[...x.as], w:ps.slice(0,TOPE), mas:Math.max(0,ps.length-TOPE)};
+  });
+  const nombres=[...new Set(u.flatMap(x=>x.as))];
+  const cg=nombres.map(n=>{ const t=porNombre(n), cs=catsTec(t); const r=u.filter(x=>x.as.includes(n));
+    return {n, c:cs[0]||'', t:r.reduce((s,x)=>s+x.w.filter(w=>!cs.length||cs.includes(w.c)).length,0), e:'ok', r:r.map(x=>x.p)}; });
+  const tl=u.filter(x=>x.z==='TALLER'), cat={}; for(const x of tl) for(const w of x.w) cat[w.c]=(cat[w.c]||0)+1;
+  const av=u.filter(x=>x.z==='TALLER'&&!x.as.length).map(x=>`${x.p} está en el plan sin responsable.`)
+    .concat(u.filter(x=>!x.n).map(x=>`${x.p} no tiene pendientes en la nube.`));
+  return {f:S.ap.f, u, cg, cat, av:av.slice(0,12),
+          res:{n:u.length, t:tl.length, a:u.length-tl.length, tr:tl.reduce((s,x)=>s+x.n,0), c:tl.reduce((s,x)=>s+x.c,0), p:0}};
+}
+async function publicarArmar(){
+  if(!S.ap.u.length) throw new Error('FALTA_PLACA');
+  if(!S.pend) await cargarPend();
+  const d=diaDePlan();
+  $('xOk').textContent='Publicando…';
+  const q=await sb.rpc('publicar_plan_web',{p_fecha:S.ap.f, p_dia:d,
+    p_unidades:S.ap.u.map(x=>({p:x.p, z:x.z, as:x.as, es:[...new Set(x.as.flatMap(n=>catsTec(tecsPlan().find(t=>mismoNombre(t.nombre,n))).map(k=>CAT[k])))]}))});
+  if(q.error) throw q.error;
+  S.dia=S.ap.f; toast(`Plan del ${dia(S.ap.f)} publicado: ${d.u.length} unidad(es). Los técnicos ya lo ven.`); cargar();
+}
+
+// ---------- 2.92 · Visor de fotos ----------
+// Toca una foto: se abre encima, sin salir de la página. Se agranda con dos dedos, la rueda del
+// mouse, doble toque o los botones; se arrastra cuando está grande. Tocar fuera de la foto, la ✕ o
+// Esc cierra. Con varias fotos del mismo trabajo se pasa con las flechas o deslizando.
+const V={on:false, urls:[], caps:[], i:0, z:1, x:0, y:0, pts:new Map(), d0:0, z0:1, mov:false, t0:0, sx:0, sy:0};
+function verFotos(urls, i, caps){
+  if(!urls.length) return;
+  V.urls=urls; V.caps=caps||[]; V.i=Math.max(0,Math.min(i||0,urls.length-1));
+  let el=$('visor');
+  if(!el){ el=document.createElement('div'); el.id='visor'; el.className='vis'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); el.setAttribute('aria-label','Foto');
+    el.innerHTML=`<span class="vcap" id="vCap"></span><img id="vImg" alt="Foto" draggable="false">
+      <button class="vb vx" data-v="x" aria-label="Cerrar">✕</button><button class="vb vp" data-v="p" aria-label="Foto anterior">‹</button><button class="vb vn" data-v="n" aria-label="Foto siguiente">›</button>
+      <div class="vbar"><button class="vb" data-v="m" aria-label="Achicar">−</button><span id="vN"></span><button class="vb" data-v="+" aria-label="Agrandar">+</button></div>`;
+    document.body.appendChild(el); visorEventos(el); }
+  el.hidden=false; V.on=true; document.body.style.overflow='hidden'; fotoVisor();
+}
+function fotoVisor(){
+  V.z=1; V.x=0; V.y=0; $('vImg').src=V.urls[V.i]; ajusteVisor();
+  const n=V.urls.length; $('vN').textContent=n>1?`${V.i+1} / ${n}`:''; $('vCap').textContent=V.caps[V.i]||'';
+  document.querySelectorAll('#visor .vp,#visor .vn').forEach(b=>b.hidden=n<2);
+}
+function ajusteVisor(){
+  if(V.z<=1){ V.z=1; V.x=0; V.y=0; } V.z=Math.min(V.z,6);
+  const im=$('vImg'); im.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`; $('visor').classList.toggle('zoom',V.z>1);
+}
+function cerrarVisor(){ const el=$('visor'); if(el){ el.hidden=true; $('vImg').removeAttribute('src'); } V.on=false; V.pts.clear(); document.body.style.overflow=''; }
+function pasoVisor(d){ if(V.urls.length<2) return; V.i=(V.i+d+V.urls.length)%V.urls.length; fotoVisor(); }
+function zoomVisor(f, cx, cy){
+  const im=$('vImg'), r=im.getBoundingClientRect(), z=Math.max(1,Math.min(6,V.z*f));
+  if(cx!=null){ const ox=cx-(r.left+r.width/2), oy=cy-(r.top+r.height/2); V.x-=ox*(z/V.z-1); V.y-=oy*(z/V.z-1); }
+  V.z=z; ajusteVisor();
+}
+function visorEventos(el){
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-v]');
+    if(b){ e.stopPropagation(); const v=b.dataset.v; if(v==='x') cerrarVisor(); else if(v==='p') pasoVisor(-1); else if(v==='n') pasoVisor(1); else zoomVisor(v==='+'?1.6:1/1.6); return; }
+    if(e.target.id!=='vImg' && !V.mov) cerrarVisor();          // tocar fuera de la foto: sale
+  });
+  el.addEventListener('dblclick',e=>{ if(e.target.id==='vImg'){ if(V.z>1){ V.z=1; ajusteVisor(); } else zoomVisor(2.5,e.clientX,e.clientY); } });
+  el.addEventListener('wheel',e=>{ e.preventDefault(); zoomVisor(e.deltaY<0?1.2:1/1.2,e.clientX,e.clientY); },{passive:false});
+  const im=el.querySelector('#vImg');
+  im.addEventListener('pointerdown',e=>{ im.setPointerCapture(e.pointerId); V.pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); V.mov=false; V.t0=Date.now(); V.sx=e.clientX; V.sy=e.clientY;
+    if(V.pts.size===2){ const [a,b]=[...V.pts.values()]; V.d0=Math.hypot(a.x-b.x,a.y-b.y); V.z0=V.z; } });
+  im.addEventListener('pointermove',e=>{ const p=V.pts.get(e.pointerId); if(!p) return;
+    const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+    if(Math.abs(e.clientX-V.sx)+Math.abs(e.clientY-V.sy)>8) V.mov=true;
+    if(V.pts.size===2){ const [a,b]=[...V.pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(V.d0){ V.z=Math.max(1,Math.min(6,V.z0*d/V.d0)); ajusteVisor(); } }
+    else if(V.z>1){ V.x+=dx; V.y+=dy; ajusteVisor(); } });
+  const fin=e=>{ const n=V.pts.size; V.pts.delete(e.pointerId);
+    if(n===1&&V.z===1&&V.mov){ const dx=e.clientX-V.sx; if(Math.abs(dx)>60&&Date.now()-V.t0<700) pasoVisor(dx<0?1:-1); }
+    if(!V.pts.size) setTimeout(()=>{ V.mov=false; },0); };
+  im.addEventListener('pointerup',fin); im.addEventListener('pointercancel',fin);
+}
+addEventListener('keydown',e=>{ if(!V.on) return; if(e.key==='Escape') cerrarVisor(); else if(e.key==='ArrowLeft') pasoVisor(-1); else if(e.key==='ArrowRight') pasoVisor(1); else if(e.key==='+') zoomVisor(1.4); else if(e.key==='-') zoomVisor(1/1.4); });
+// Toda foto de la página abre el visor con las fotos de su mismo grupo (el mismo trabajo).
+document.addEventListener('click',e=>{
+  if(e.target.closest('#visor')) return;
+  const a=e.target.closest('a.vfoto'), im=!a&&e.target.closest('.foto .ft img');
+  if(!a&&!im) return;
+  e.preventDefault();
+  const grupo=a?[...(a.parentElement||document).querySelectorAll('a.vfoto')]:[...(im.closest('.foto')||document).querySelectorAll('.ft img')];
+  const urls=grupo.map(x=>a?x.href:x.src), caps=grupo.map(x=>a?(x.title||''):'');
+  verFotos(urls, grupo.indexOf(a||im), caps);
+}, true);
 sb.auth.onAuthStateChange(ev=>{ if(ev==='SIGNED_OUT') location.reload(); });
 arrancar();
 </script>
