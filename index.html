@@ -87,7 +87,8 @@ h2.sec{font-family:var(--f-display);font-size:19px;margin:18px 0 8px;letter-spac
 .pill{display:inline-block;font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.07em;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .e-PENDIENTE,.o-GENERADA{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
 .e-HECHO,.o-CERRADA,.s-OK{background:var(--ok-bg);color:var(--ok)}
-.e-NO_SE_PUDO,.o-EN_TALLER,.o-POR_CERRAR,.s-PROXIMO{background:var(--warn-bg);color:var(--warn)}
+.o-EN_TALLER,.o-POR_CERRAR,.s-PROXIMO{background:var(--warn-bg);color:var(--warn)}
+.e-NO_SE_PUDO{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
 .e-ANULADO,.e-NO_TRABAJADO,.o-CERRADA_PARCIAL,.s-SIN{background:var(--surface-2);color:var(--muted);border:1px dashed var(--muted)}
 .e-COLA{background:var(--steel);color:var(--surface)}
 .s-VENCIDO,.s-CRITICO{background:var(--crit-bg);color:var(--crit)}
@@ -526,7 +527,7 @@ const sb = supabase.createClient(CONFIG.url, CONFIG.anon);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sinT = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
-const EST = {PENDIENTE:'Pendiente',HECHO:'Hecho',NO_SE_PUDO:'No se pudo',ANULADO:'Anulado',NO_TRABAJADO:'No se trabajó',COLA:'Por enviar'};
+const EST = {PENDIENTE:'Pendiente',HECHO:'Hecho',NO_SE_PUDO:'No se hizo',ANULADO:'Anulado',NO_TRABAJADO:'No se trabajó',COLA:'Por enviar'};
 const OEST = {GENERADA:'Generada',EN_TALLER:'En taller',POR_CERRAR:'Por cerrar',CERRADA:'Cerrada',CERRADA_PARCIAL:'Cerrada parcial',ANULADA:'Anulada'};
 const SEM = {VENCIDO:'Vencido',CRITICO:'Crítico',PROXIMO:'Próximo',OK:'Al día','SIN DATO':'Sin dato',INOPERATIVA:'Inoperativa'};
 const SEM_ORDEN = ['VENCIDO','CRITICO','PROXIMO','OK','SIN DATO','INOPERATIVA'];
@@ -1130,6 +1131,7 @@ function barraFecha(pre, per, diaSel, ord, opciones){
 }
 document.addEventListener('change',e=>{
   const t=e.target; if(!t) return;
+  if(t.id==='hNoHecho'){ S.hNoHecho=t.checked; S.hTope=50; pintarHist(); return; }
   if(t.id==='rAnio'){ S.rAnio=t.value; S.rDia=''; S.rTope=60; pintarHist(); return; }
   if(t.id==='hDia'){ S.hDia=t.value||''; S.hPer='dia'; S.hTope=50; pintarHist(); }
   else if(t.id==='fQuien'){ S.histTec=t.value||'TODOS'; S.hTope=50; pintarHist(); }
@@ -1147,7 +1149,10 @@ const subido = (iso, f) => { const d=String(iso||'').slice(0,10); return iso&&d&
 const horaDe = iso => { const t=String(iso||''); return t.length>11 ? new Date(t).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}) : ''; };
 function pintarTodos(el){
   const ordPor=new Map(S.ord.map(o=>[o.id,o])), items=[];
+  // 2.94.5: aquí va lo HECHO. Lo que no se hizo (no se pudo, anulado) solo si se pide; queda en su orden y en la base.
+  let ocultos=0;
   for(const t of S.trab){ if(t.estado==='PENDIENTE'||t.estado==='NO_TRABAJADO'||!t.cerrado_por) continue;
+    if(t.estado!=='HECHO'&&!S.hNoHecho){ ocultos++; continue; }
     items.push({k:fTrab(t)+'|'+String(t.cerrado_en||''), f:fTrab(t), p:(ordPor.get(t.orden_id)||{}).placa||'', d:t.descripcion||'', q:t.cerrado_por, t, tipo:'o'}); }
   // 2.94.4: los preventivos finalizados en el celular, con la fecha del servicio
   for(const p of (S.prev||[])){ if(p.estado==='RECHAZADO'||!p.creado_por) continue;
@@ -1173,6 +1178,7 @@ function pintarTodos(el){
         ${S.hPer==='dia'?`<input type="date" id="hDia" value="${esc(S.hDia||'')}" max="${hoyISO()}" aria-label="Elegir el día" style="margin-top:8px">`:''}</div>
       <div><label class="lb">Orden</label><div class="seg2" role="group" aria-label="Orden"><button class="chip" data-hord2="rec" aria-pressed="${!asc}">↓ Más recientes primero</button><button class="chip" data-hord2="ant" aria-pressed="${asc}">↑ Más antiguos primero</button></div></div>
       <input type="search" class="buscar" id="bHist" placeholder="Buscar placa, orden o trabajo" aria-label="Buscar placa, orden o trabajo" value="${esc(S.bHist||'')}" style="margin-top:0">
+      ${ocultos||S.hNoHecho?`<label class="fop" style="padding:2px 0"><input type="checkbox" id="hNoHecho"${S.hNoHecho?' checked':''}><span>Ver también lo que no se hizo</span><span class="n">${S.hNoHecho?'':ocultos}</span></label>`:''}
     </div>
     <p class="resumen">Mostrando <b>${vis.length} trabajo(s)</b> de <b>${esc(nomQ)}</b> · <b>${esc(cuandoTxt)}</b>${filtrado?`<button data-hlimpia="1">Quitar filtros</button>`:''}</p>`;
   if(!vis.length){ el.innerHTML=h+`<div class="empty"><b>${S.hPer==='dia'&&!S.hDia?'Elige el día':'No hay trabajos con ese filtro'}</b>${S.hPer==='dia'&&!S.hDia?'Toca el calendario de arriba.':'Prueba con otra fecha o con «Todo el personal».'}</div>`; return; }
