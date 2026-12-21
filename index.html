@@ -1005,7 +1005,7 @@ function miniaturas(t){
 function item(t, cola){
   const estado = cola ? 'COLA' : t.estado;
   const acc = (t.estado==='PENDIENTE' && !cola) ? `<div><button class="btn primary sm" data-c="${esc(t.id)}">Cerrar trabajo</button></div>` : '';
-  const quien = t.cerrado_por ? `<span>${esc(S.tec[t.cerrado_por]||'Técnico')}</span><span>${fmt(t.cerrado_en)}</span>` : '';
+  const quien = t.cerrado_por ? `<span>${esc(S.tec[t.cerrado_por]||'Técnico')}</span><span>${t.fecha_fin?esc(dia(t.fecha_fin)):fmt(t.cerrado_en)}</span>${t.fecha_fin?subido(t.cerrado_en,fTrab(t)):''}` : '';
   return `<div class="item${t.estado==='ANULADO'||t.estado==='NO_TRABAJADO'?' anul':''}"><span class="crit ${critCls(t.criticidad)}">${t.criticidad}</span><div class="ib">
     <span class="desc">${esc(t.descripcion)}</span>
     <span class="meta"><span class="pill e-${estado}">${EST[estado]}${t.motivo?' · '+esc(t.motivo):''}</span>${t.agregado_por?`<span>Añadido por ${esc(S.tec[t.agregado_por]||'el taller')}</span>`:''}${quien}</span>
@@ -1055,13 +1055,13 @@ function pintarHist(){
   const cuenta={}; if(todos){ ts.forEach(t=>cuenta[t.cerrado_por]=(cuenta[t.cerrado_por]||0)+1); anot.forEach(r=>cuenta[r.creado_por]=(cuenta[r.creado_por]||0)+1); }
   if(tecF!=='TODOS'){ ts=ts.filter(t=>t.cerrado_por===tecF); anot=anot.filter(r=>r.creado_por===tecF); }
   // 2.91: por fecha (hoy, 7 días, 30 días, todo o un día exacto) y en el orden que se elija
-  if(todos){ ts=ts.filter(t=>enFechaHist(String(t.cerrado_en||'').slice(0,10))); anot=anot.filter(r=>enFechaHist(String(r.fecha||'').slice(0,10))); }
+  if(todos){ ts=ts.filter(t=>enFechaHist(fTrab(t))); anot=anot.filter(r=>enFechaHist(String(r.fecha||'').slice(0,10))); }
   const asc=todos&&S.hOrd==='ant';
   if(bH){ const pl=t=>(S.ord.find(x=>x.id===t.orden_id)||{}).placa||'';
     ts=ts.filter(t=>sinT(pl(t)).includes(bH)||sinT(t.descripcion).includes(bH)||sinT(t.orden_id).includes(bH));
     anot=anot.filter(r=>sinT(r.placa).includes(bH)||sinT(r.descripcion).includes(bH)); }
   const colaMia=S.trab.filter(t=>enCola.has(t.id));
-  ts.sort((a,b)=>asc?String(a.cerrado_en).localeCompare(String(b.cerrado_en)):String(b.cerrado_en).localeCompare(String(a.cerrado_en)));
+  const kT=t=>fTrab(t)+'|'+String(t.cerrado_en||''); ts.sort((a,b)=>asc?kT(a).localeCompare(kT(b)):kT(b).localeCompare(kT(a)));
   anot.sort((a,b)=>asc?String(a.fecha).localeCompare(String(b.fecha)):String(b.fecha).localeCompare(String(a.fecha)));
   const hechos=ts.filter(t=>t.estado==='HECHO').length;
   let h=`<h2 class="sec">${adm&&S.histTodos?'Trabajos de todos':'Mis trabajos'}</h2><p class="sub">${ts.length} cierres · ${hechos} hechos. Las fotos de órdenes ya cerradas quedan guardadas en la PC del taller.</p>`;
@@ -1096,12 +1096,12 @@ function pintarHist(){
   if(!ts.length){ el.innerHTML=h+`<div class="empty"><b>${todos?'Sin cierres con ese filtro':'Todavía no hay cierres'}</b>${todos?'':'Lo que cierres desde aquí queda en tu historial.'}</div>`; return; }
   let ult='', html='';
   for(const t of ts.slice(0,300)){
-    const d=String(t.cerrado_en||'').slice(0,10);
+    const d=fTrab(t);
     if(d!==ult){ if(ult) html+=`</div>`; html+=`<h2 class="sec" style="font-size:16px">${esc(dia(d))}</h2><div class="orden">`; ult=d; }
     const o=S.ord.find(x=>x.id===t.orden_id)||{};
     html+=`<div class="item${t.estado==='ANULADO'?' anul':''}"><span class="plate" style="font-size:12px;align-self:start">${esc(o.placa||'')}</span><div class="ib">
       <span class="desc">${esc(t.descripcion)}</span>
-      <span class="meta"><span class="pill e-${t.estado}">${EST[t.estado]}${t.motivo?' · '+esc(t.motivo):''}</span><span>${esc(t.orden_id)}</span><span>${fmt(t.cerrado_en)}</span>${adm&&S.histTodos?`<span>${esc(S.tec[t.cerrado_por]||'')}</span>`:''}</span>
+      <span class="meta"><span class="pill e-${t.estado}">${EST[t.estado]}${t.motivo?' · '+esc(t.motivo):''}</span><span>${esc(t.orden_id)}</span>${t.fecha_fin?subido(t.cerrado_en,d):`<span>${fmt(t.cerrado_en)}</span>`}${adm&&S.histTodos?`<span>${esc(S.tec[t.cerrado_por]||'')}</span>`:''}</span>
       ${t.comentario?`<span class="meta">“${esc(t.comentario)}”</span>`:''}
       ${t.foto_path&&S.urls[t.foto_path]?miniaturas(t):(t.foto_path&&t.foto_archivada?`<span class="meta">Foto${(t.fotos||[]).length?'s':''} guardada${(t.fotos||[]).length?'s':''} en la PC del taller</span>`:'')}
     </div></div>`;
@@ -1141,11 +1141,17 @@ document.addEventListener('change',e=>{
 // Cierres de órdenes + trabajos anotados por su cuenta, juntos y por día. Arriba, tres preguntas
 // claras: ¿quién lo hizo?, ¿cuándo? y el orden.
 const CUANDO = [['hoy','Hoy'],['7','Últimos 7 días'],['30','Últimos 30 días'],['todo','Todas las fechas'],['dia','Un día específico…']];
+// 2.94.4: la fecha que manda es la del TRABAJO (la que puso el técnico al cerrar), no la de subida
+const fTrab = t => String(t.fecha_fin||t.cerrado_en||'').slice(0,10);
+const subido = (iso, f) => { const d=String(iso||'').slice(0,10); return iso&&d&&d!==f?`<span title="Fecha en que se subió">⬆ subido ${esc(fmt(iso))}</span>`:''; };
 const horaDe = iso => { const t=String(iso||''); return t.length>11 ? new Date(t).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}) : ''; };
 function pintarTodos(el){
   const ordPor=new Map(S.ord.map(o=>[o.id,o])), items=[];
   for(const t of S.trab){ if(t.estado==='PENDIENTE'||t.estado==='NO_TRABAJADO'||!t.cerrado_por) continue;
-    items.push({k:String(t.cerrado_en||'').slice(0,10)+'|'+String(t.cerrado_en||''), f:String(t.cerrado_en||'').slice(0,10), p:(ordPor.get(t.orden_id)||{}).placa||'', d:t.descripcion||'', q:t.cerrado_por, t, tipo:'o'}); }
+    items.push({k:fTrab(t)+'|'+String(t.cerrado_en||''), f:fTrab(t), p:(ordPor.get(t.orden_id)||{}).placa||'', d:t.descripcion||'', q:t.cerrado_por, t, tipo:'o'}); }
+  // 2.94.4: los preventivos finalizados en el celular, con la fecha del servicio
+  for(const p of (S.prev||[])){ if(p.estado==='RECHAZADO'||!p.creado_por) continue;
+    items.push({k:String(p.fecha||'').slice(0,10)+'|'+String(p.creado_en||''), f:String(p.fecha||'').slice(0,10), p:p.placa||'', d:`Preventivo ${p.tipo} · ${sistemasPrev(p)}`, q:p.creado_por, pv:p, tipo:'p'}); }
   for(const r of S.reg){ if(r.tipo!=='REALIZADO'||!r.creado_por) continue;
     items.push({k:String(r.fecha||'').slice(0,10)+'|'+String(r.creado_en||''), f:String(r.fecha||'').slice(0,10), p:r.placa||'', d:r.descripcion||'', q:r.creado_por, r, tipo:'a'}); }
   const bH=sinT(S.bHist||'');
@@ -1178,14 +1184,19 @@ function pintarTodos(el){
     if(x.tipo==='o'){ const t=x.t;
       html+=`<div class="item${t.estado==='ANULADO'?' anul':''}"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
         <span class="desc">${esc(x.d)}</span>
-        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${horaDe(t.cerrado_en)?`<span>${esc(horaDe(t.cerrado_en))}</span>`:''}<span class="pill e-${t.estado}">${EST[t.estado]}${t.motivo?' · '+esc(t.motivo):''}</span><span>Orden ${esc(t.orden_id)}</span></span>
+        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${t.fecha_fin?subido(t.cerrado_en,x.f):(horaDe(t.cerrado_en)?`<span>${esc(horaDe(t.cerrado_en))}</span>`:'')}<span class="pill e-${t.estado}">${EST[t.estado]}${t.motivo?' · '+esc(t.motivo):''}</span><span>Orden ${esc(t.orden_id)}</span></span>
         ${t.comentario?`<span class="meta">“${esc(t.comentario)}”</span>`:''}
         ${t.foto_path&&S.urls[t.foto_path]?miniaturas(t):(t.foto_path&&t.foto_archivada?`<span class="meta">Fotos guardadas en la PC del taller</span>`:'')}
+      </div></div>`;
+    } else if(x.tipo==='p'){ const p=x.pv;
+      html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
+        <span class="desc">🛢️ ${esc(x.d)}</span>
+        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${subido(p.creado_en,x.f)}<span class="pill ${p.estado==='VALIDADO'?'e-HECHO':'e-PENDIENTE'}">${p.estado==='VALIDADO'?'Validado':'En validación'}</span>${p.km_no_marca?'':`<span>${esc(miles(p.km))} km</span>`}${p.galones?`<span>${esc(p.galones)} gal</span>`:''}</span>
       </div></div>`;
     } else { const r=x.r;
       html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
         <span class="desc">${esc(x.d)}</span>
-        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${horaDe(r.creado_en)?`<span>${esc(horaDe(r.creado_en))}</span>`:''}<span class="pill e-HECHO">Hecho</span><span>Anotado por su cuenta${r.orden_id?' · '+esc(r.orden_id):''}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}</span>
+        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${subido(r.creado_en,x.f)}<span class="pill e-HECHO">Hecho</span><span>Anotado por su cuenta${r.orden_id?' · '+esc(r.orden_id):''}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}</span>
         ${miniaturas({foto_path:null,fotos:r.fotos||[]})}
       </div></div>`;
     }
@@ -1699,8 +1710,8 @@ function pintarAux(){
         +((adm||r.creado_por===S.uid)?`<button class="chip" data-axc="${esc(r.id)}" data-ae="CANCELADO">Cancelar</button>`:'')+`</div>`:''}
     </div></div></article>`).join('')+`</div>`;
   const est=[...S.est].sort((a,b)=>String(a.desde).localeCompare(String(b.desde)));
-  h+=`<h2 class="sec">Unidades en taller (${est.length})</h2>`;
-  h+= est.length ? `<div class="orden">`+est.map(e=>`<div class="per"><b><span class="plate">${esc(e.placa)}</span></b><span class="dias">${diasDesde(e.desde)} días</span>
+  if(adm) h+=`<h2 class="sec">Unidades en taller (${est.length})</h2>`;     // 2.94.4: solo administradores
+  if(adm) h+= est.length ? `<div class="orden">`+est.map(e=>`<div class="per"><b><span class="plate">${esc(e.placa)}</span></b><span class="dias">${diasDesde(e.desde)} días</span>
       <small>Desde ${esc(dia(e.desde))}${e.nota?' · '+esc(e.nota):''}${adm?` · <button class="btn sm" data-sal="${esc(e.placa)}">Ya salió</button>`:''}</small></div>`).join('')+`</div>`
     : `<div class="empty"><b>Ninguna unidad marcada</b>Se marcan en la pestaña «Taller».</div>`;
   const otros=S.reg.filter(r=>r.tipo!=='AUXILIO');
