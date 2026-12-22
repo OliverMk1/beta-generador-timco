@@ -237,6 +237,7 @@ body.cargando main > section[data-p], body.cargando nav.tabs{display:none!import
 .vis .vbar .vb{position:static;width:40px;height:40px;font-size:18px}
 .vis .vcap{position:absolute;top:calc(20px + env(safe-area-inset-top,0px));left:16px;right:70px;color:#fff;font:500 14px var(--f-body);text-shadow:0 1px 3px #000}
 a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
+.ucambio{display:block;margin-top:2px}.ot .ucambio b{display:inline;color:var(--fg);font:600 13px var(--f-body);line-height:inherit;white-space:nowrap}
 /* 2.94: barra de trabajos realizados: buscar + Filtros, periodo segmentado, fichas activas */
 .rbar{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:12px;position:sticky;top:62px;z-index:4;background:var(--bg);padding:6px 0}
 .rbar .buscar{margin:0}
@@ -566,6 +567,10 @@ const AUXE = {REGISTRADO:'Registrado',EN_CAMINO:'En camino',ATENDIDO:'Atendido',
 const critCls = c => c>=8?'c-hi':c>=5?'c-md':'c-lo';
 const fmt = iso => iso ? new Date(iso).toLocaleString('es-PE',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
 const dia = iso => { if(!iso) return ''; const d=new Date(String(iso).slice(0,10)+'T12:00:00'); return d.toLocaleDateString('es-PE',{weekday:'short',day:'2-digit',month:'short'}); };
+// 2.94.6: fecha con año solo si no es del año en curso («12 dic» / «12 dic 2025»)
+const fechaC = iso => { if(!iso) return ''; const d=new Date(String(iso).slice(0,10)+'T12:00:00'); if(isNaN(d)) return '';
+  const M=['ene','feb','mar','abr','may','jun','jul','ago','set','oct','nov','dic'];
+  return String(d.getDate()).padStart(2,'0')+' '+M[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''); };
 const miles = n => n==null ? '—' : Math.round(n).toLocaleString('es-PE');
 let tT; function toast(m){ const t=$('toast'); t.textContent=m; t.hidden=false; clearTimeout(tT); tT=setTimeout(()=>t.hidden=true,3800); }
 function live(on,txt){ $('live').classList.toggle('on',on); $('liveTxt').textContent=txt; }
@@ -690,6 +695,7 @@ async function cargarYa(){
     S.cond=Object.fromEntries(((pub.flota&&pub.flota.datos&&pub.flota.datos.u)||[]).map(x=>[x.p,x.cd||'']));
     S.condF=Object.fromEntries(((pub.flota&&pub.flota.datos&&pub.flota.datos.u)||[]).map(x=>[x.p,x.cf||'']));
     S.ops=(pub.flota&&pub.flota.datos&&pub.flota.datos.op)||{}; S.emp=(pub.flota&&pub.flota.datos&&pub.flota.datos.emp)||{};
+    await fechasDeReporte();
     S.porPend={}; for(const x of S.trab) if(x.pendiente_id){ const a=S.porPend[x.pendiente_id]; if(!a||x.estado==='HECHO'||(x.estado==='ANULADO'&&a!=='HECHO')) S.porPend[x.pendiente_id]=x.estado; }
     S.reg_ok=!rg.error; S.reg=rg.data||[]; S.est=es.data||[]; S.mov=(tm&&!tm.error)?(tm.data||[]):null;
     S.cot=(ct&&!ct.error)?(ct.data||[]):null;
@@ -705,6 +711,19 @@ async function cargarYa(){
     if(primera){ S.precargado=true; precargar(); }
   }catch(e){ live(false, navigator.onLine ? 'Sin conexión' : 'Sin señal'); listoParaVer(false); }
   if(S.listo) render();
+}
+// 2.94.6: desde cuándo está reportado cada trabajo de una orden (su pendiente en la nube). Solo se
+// piden los que faltan, así la vuelta de cada 30 s no repite la consulta.
+async function fechasDeReporte(){
+  S.repDe=S.repDe||{};
+  const abiertas=new Set(S.ord.filter(o=>!CERRADAS.includes(o.estado)).map(o=>o.id));
+  const ids=[...new Set(S.trab.filter(t=>t.pendiente_id&&abiertas.has(t.orden_id)&&!(t.pendiente_id in S.repDe)).map(t=>t.pendiente_id))];
+  for(let i=0;i<ids.length;i+=150){
+    const r=await sb.from('pendientes').select('id,primer_reporte').in('id',ids.slice(i,i+150));
+    if(r.error) return;
+    for(const x of r.data||[]) S.repDe[x.id]=x.primer_reporte||'';
+    for(const id of ids.slice(i,i+150)) if(!(id in S.repDe)) S.repDe[id]='';
+  }
 }
 async function firmarFotos(){
   const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])])
@@ -1009,7 +1028,7 @@ function item(t, cola){
   const quien = t.cerrado_por ? `<span>${esc(S.tec[t.cerrado_por]||'Técnico')}</span><span>${t.fecha_fin?esc(dia(t.fecha_fin)):fmt(t.cerrado_en)}</span>${t.fecha_fin?subido(t.cerrado_en,fTrab(t)):''}` : '';
   return `<div class="item${t.estado==='ANULADO'||t.estado==='NO_TRABAJADO'?' anul':''}"><span class="crit ${critCls(t.criticidad)}">${t.criticidad}</span><div class="ib">
     <span class="desc">${esc(t.descripcion)}</span>
-    <span class="meta"><span class="pill e-${estado}">${EST[estado]}${t.motivo?' · '+esc(t.motivo):''}</span>${t.agregado_por?`<span>Añadido por ${esc(S.tec[t.agregado_por]||'el taller')}</span>`:''}${quien}</span>
+    <span class="meta"><span class="pill e-${estado}">${EST[estado]}${t.motivo?' · '+esc(t.motivo):''}</span>${t.pendiente_id&&(S.repDe||{})[t.pendiente_id]?`<span title="Desde cuándo está reportado">📅 reportado ${esc(fechaC(S.repDe[t.pendiente_id]))} · ${diasDesde(S.repDe[t.pendiente_id])} d</span>`:''}${t.agregado_por?`<span>Añadido por ${esc(S.tec[t.agregado_por]||'el taller')}</span>`:''}${quien}</span>
     ${t.comentario?`<span class="meta">“${esc(t.comentario)}”</span>`:''}
     ${miniaturas(t)}
     ${acc}</div></div>`;
@@ -1033,7 +1052,8 @@ function pintarAceite(){
   h+= us.length ? us.map(u=>{ const pv=prevDe(u.p, A), pct=pv.valMotor?0:Math.max(0,Math.min(100,Math.round(u.pc||0)));
     const falta=u.r==null?'':(u.r<0?`pasada por ${miles(Math.abs(u.r))} km`:`le quedan ${miles(u.r)} km`);
     return `<article class="orden"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
-      <span class="ot"><b>${esc(u.op||'Sin operación')}</b><small>${esc(falta)}${u.py?` · toca ${esc(dia(u.py))}`:''}${u.uf?` · último cambio ${esc(dia(u.uf))}`:''}</small>
+      <span class="ot"><b>${esc(u.op||'Sin operación')}</b><small>${esc(falta)}${u.py?` · toca ${esc(dia(u.py))}`:''}</small>
+      <small class="ucambio">🛢️ Último cambio: ${u.uf?`<b>${esc(fechaC(u.uf))}</b>`:'sin fecha'}${u.uk!=null?` · <b>${esc(miles(u.uk))} km</b>`:''}${u.km!=null?` · hoy ≈ ${esc(miles(u.km))} km`:''}</small>
       <div class="vida"><i style="width:${pct}%;background:${color(u.s)}"></i></div></span>
       <span class="pill s-${esc(u.s==='SIN DATO'||u.s==='INOPERATIVA'?'SIN':u.s)}">${esc(SEM[u.s]||u.s||'')}</span></div>${prevLinea(u.p, pv)}</article>`; }).join('')
     : `<div class="empty"><b>Nada por aquí</b>Ninguna unidad coincide.</div>`;
@@ -2422,7 +2442,7 @@ function tx(modo){ return DB.transaction('cola',modo).objectStore('cola'); }
 // ---------- 2.93 · Abrir al instante con lo último que vio ESTE usuario ----------
 // Se guarda en el celular, por usuario (nunca se muestra lo de otro), y se reemplaza apenas llega
 // lo nuevo de la nube. Al salir de la cuenta se borra. Más de 3 días: no se usa.
-const CACHE_CAMPOS=['me','tecs','tec','ord','trab','planes','plan','ace','flota','flotaU','cond','condF','ops','emp','reg','est','mov','cot','dic','prev','notas','porPend','reg_ok'];
+const CACHE_CAMPOS=['repDe','me','tecs','tec','ord','trab','planes','plan','ace','flota','flotaU','cond','condF','ops','emp','reg','est','mov','cot','dic','prev','notas','porPend','reg_ok'];
 let cacheAl=0;
 function guardarCache(){
   if(!DB||!S.me||!DB.objectStoreNames.contains('cache')||Date.now()-cacheAl<45000) return;
