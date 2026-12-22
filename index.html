@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Aa85/VEoHL2TOCjRqIsW1hcmnRsv4ZL+sF6fsh6xsi8=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-umS7RQ002TtEpXkVWxp48xTA0JBJ7fyd8Cd0P9RFoMY=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -550,7 +550,7 @@ const ERRORES = {
   FALTA_KM:'Escribe el kilometraje del tablero o marca «El tablero no marca».', FALTA_FOTO_TABLERO:'Toma la foto del tablero (odómetro).',
   FALTA_GALONES:'Escribe cuántos galones de aceite de motor se usaron.', FALTA_SISTEMA:'Marca qué se cambió: motor, caja o corona.',
   TIPO_INVALIDO:'Elige el tipo de mantenimiento (S, M o L).', YA_EN_VALIDACION:'Esta unidad ya tiene un preventivo esperando validación. Actualiza la lista.',
-  RECIENTE:'Esta unidad ya tuvo un preventivo validado hace menos de 15 días. Escribe por qué se repite.',
+  RECIENTE:'Esta unidad ya tuvo un preventivo de ese sistema hace menos de 15 días. Escribe por qué se repite.',
   FECHA_FUTURA:'La fecha no puede ser futura.', FECHA_INVALIDA:'La fecha es de hace más de 30 días.',
   MUY_LARGO:'Son demasiadas placas o especialidades a la vez (hasta 80 placas).', FECHA_FUERA:'Elige un día entre ayer y una semana adelante.',
   FALTA_PEND_PREV:'Escribe el pendiente que encontraste (o marca «No»).', PEND_PREV_FALLO:'El preventivo ya se envió, pero un pendiente no se guardó. Pulsa Guardar otra vez (no se duplica).'
@@ -1041,7 +1041,9 @@ function pintarAceite(){
   if(!A){ el.innerHTML=`<div class="empty"><b>Sin status de aceite</b>Cuando Frank lo publique desde la PC aparece aquí.</div>`; return; }
   const b=sinT(S.bAce);
   let us=A.u.filter(u=>(!S.semAce||u.s===S.semAce)&&(!b||sinT(u.p).includes(b)||sinT(u.op).includes(b)));
-  us.sort((x,y)=>SEM_ORDEN.indexOf(x.s)-SEM_ORDEN.indexOf(y.s)||(y.pc||0)-(x.pc||0));
+  // 2.96: la que ya tuvo su cambio (preventivo validado que el status aún no toma) baja al final como «Cambiado»
+  const camb=u=>!!prevDe(u.p, A).valMotor;
+  us.sort((x,y)=>camb(x)-camb(y)||SEM_ORDEN.indexOf(x.s)-SEM_ORDEN.indexOf(y.s)||(y.pc||0)-(x.pc||0));
   const R=A.res||{};
   let h=prevCabecera()+`<h2 class="sec">Status de aceite${A.sem?` · semana ${esc(A.sem)}`:''}</h2>${A.gen?`<p class="sub">Calculado el ${esc(dia(A.gen))}</p>`:''}
     <div class="kpis"><div class="kpi rojo"><b>${R.v||0}</b><span>vencidos</span></div><div class="kpi rojo"><b>${R.c||0}</b><span>críticos</span></div>
@@ -1050,12 +1052,12 @@ function pintarAceite(){
     <div class="bar2"><div class="chips">`+['',...SEM_ORDEN].filter(s=>!s||A.u.some(u=>u.s===s)).map(s=>`<button class="chip" data-sem="${esc(s)}" aria-pressed="${S.semAce===s}">${s?esc(SEM[s]||s):'Todas'}<span class="n">${s?A.u.filter(u=>u.s===s).length:A.u.length}</span></button>`).join('')+`</div></div><div class="list">`;
   const color = s => s==='VENCIDO'||s==='CRITICO' ? 'var(--crit)' : s==='PROXIMO' ? 'var(--warn)' : s==='OK' ? 'var(--ok)' : 'var(--muted)';
   h+= us.length ? us.map(u=>{ const pv=prevDe(u.p, A), pct=pv.valMotor?0:Math.max(0,Math.min(100,Math.round(u.pc||0)));
-    const falta=u.r==null?'':(u.r<0?`pasada por ${miles(Math.abs(u.r))} km`:`le quedan ${miles(u.r)} km`);
+    const falta=pv.valMotor?`cambiado el ${dia(pv.valMotor.fecha)} · se recalcula en el próximo status`:u.r==null?'':(u.r<0?`pasada por ${miles(Math.abs(u.r))} km`:`le quedan ${miles(u.r)} km`);
     return `<article class="orden"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
       <span class="ot"><b>${esc(u.op||'Sin operación')}</b><small>${esc(falta)}${u.py?` · toca ${esc(dia(u.py))}`:''}</small>
       <small class="ucambio">🛢️ Último cambio: ${u.uf?`<b>${esc(fechaC(u.uf))}</b>`:'sin fecha'}${u.uk!=null?` · <b>${esc(miles(u.uk))} km</b>`:''}${u.km!=null?` · hoy ≈ ${esc(miles(u.km))} km`:''}</small>
       <div class="vida"><i style="width:${pct}%;background:${color(u.s)}"></i></div></span>
-      <span class="pill s-${esc(u.s==='SIN DATO'||u.s==='INOPERATIVA'?'SIN':u.s)}">${esc(SEM[u.s]||u.s||'')}</span></div>${prevLinea(u.p, pv)}</article>`; }).join('')
+      ${pv.valMotor?`<span class="pill s-OK">Cambiado</span>`:`<span class="pill s-${esc(u.s==='SIN DATO'||u.s==='INOPERATIVA'?'SIN':u.s)}">${esc(SEM[u.s]||u.s||'')}</span>`}</div>${prevLinea(u.p, pv)}</article>`; }).join('')
     : `<div class="empty"><b>Nada por aquí</b>Ninguna unidad coincide.</div>`;
   el.innerHTML=h+`</div>`;
   const inp=$('bAce'); inp.oninput=e=>{ S.bAce=e.target.value; const pos=e.target.selectionStart; pintarAceite(); const n=$('bAce'); n.focus(); n.setSelectionRange(pos,pos); };
@@ -1108,6 +1110,10 @@ function pintarHist(){
       <span>${esc(dia(r.fecha))}</span>${r.categoria?`<span>${esc(CAT[r.categoria]||r.categoria)}</span>`:''}${r.orden_id?`<span>${esc(r.orden_id)}</span>`:''}${(r.fotos||[]).length?`<span>${r.fotos.length} foto(s)</span>`:''}
       <span>${r.aplicado_en?'Ya está en la base':'Pasa a la base en la próxima vuelta'}</span></span></div></div>`).join('')+`</div>`;
   }
+  // 2.96: los preventivos que finalicé (últimos 60 días)
+  const misPv=todos?[]:(S.prev||[]).filter(p=>p.creado_por===S.uid);
+  if(misPv.length) h+=`<h2 class="sec">Mis preventivos (${misPv.length})</h2><div class="orden">`+misPv.slice(0,40).map(p=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(p.placa))}</span><div class="ib">
+      <span class="desc">Preventivo ${esc(p.tipo)} · ${esc(sistemasPrev(p))}</span><span class="meta"><span class="pill ${p.estado==='RECHAZADO'?'e-ANULADO':'e-HECHO'}">${p.estado==='RECHAZADO'?'Anulado':'Cambiado'}</span><span>${esc(dia(p.fecha))}</span>${p.km!=null?`<span>${esc(miles(p.km))} km</span>`:''}${p.galones?`<span>${esc(p.galones)} gal</span>`:''}${p.estado==='RECHAZADO'&&p.motivo_rechazo?`<span>${esc(p.motivo_rechazo)}</span>`:''}</span></div></div>`).join('')+`</div>`;
   if(!todos){ if(!S.misPendAl||Date.now()-S.misPendAl>60000) cargarMisPend();
     const mp=S.misPend||[];
     if(mp.length) h+=`<h2 class="sec">Pendientes que añadí (${mp.length})</h2><div class="orden">`+mp.map(x=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.placa))}</span><div class="ib">
@@ -1248,8 +1254,15 @@ function rangoReal(){
   return [diasAtras(S.rPer),'9999'];
 }
 function aniosArchivo(){ const ix=(S.pubs.archivo||{}).datos; return ix&&ix.a?Object.keys(ix.a).sort().reverse():[]; }
+// 2.96: los preventivos finalizados también son trabajos realizados (vienen de la nube, con sus fotos)
+function prevComoReal(){
+  return (S.prev||[]).filter(p=>p.estado==='VALIDADO').map(p=>({u:'pv:'+p.id, p:p.placa, f:String(p.fecha).slice(0,10),
+    x:`Preventivo ${p.tipo} · ${sistemasPrev(p)}`, c:'PREVENTIVO', a:p.creado_por_nombre||'',
+    d:[p.km_no_marca?'tablero no marca':(p.km!=null?miles(p.km)+' km':''), p.galones?p.galones+' gal':'', (p.filtros||[]).length?'filtros: '+p.filtros.join(', '):'', p.detalles||''].filter(Boolean).join(' · '),
+    fs:[p.foto_tablero,...(p.fotos||[])].filter(Boolean).map(x=>[x,'D'])}));
+}
 function datosReal(){
-  const d=((S.pubs.realizados||{}).datos||{}).d||[];
+  const d=[...(((S.pubs.realizados||{}).datos||{}).d||[]), ...prevComoReal()];
   if(S.rPer!=='todo') return d;
   const ya=new Set(d.map(r=>r.u)), out=[...d], faltan=[];
   for(const y of (S.rAnio?[S.rAnio]:aniosArchivo())){
@@ -1289,7 +1302,7 @@ function mapaOps(lista){
   return m;
 }
 const opsDeR = (r,m) => [...new Set(opsCrudos(r).map(o=>m[o]||o))];
-const ESP_LBL = c => c ? ESP_NOM(c) : 'Sin especialidad';
+const ESP_LBL = c => c==='PREVENTIVO' ? '🛢️ Preventivo' : c ? ESP_NOM(c) : 'Sin especialidad';
 S.rOps=new Set(); S.rCats=new Set();
 function filtrosReal(base, m, f){            // f = {ops, cats}: lo elegido en «Filtros»
   return base.filter(r=>(!f.ops.size||opsDeR(r,m).some(o=>f.ops.has(o)))&&(!f.cats.size||f.cats.has(r.c||'')));
@@ -1297,12 +1310,12 @@ function filtrosReal(base, m, f){            // f = {ops, cats}: lo elegido en �
 function pintarReal(el){
   const P=S.pubs.realizados;
   let h=`<h2 class="sec">Trabajos realizados</h2>`+chipsHist();
-  if(!P||!P.datos){ cargarPub('realizados');
+  if((!P||!P.datos)&&!(P&&!P.cargando&&prevComoReal().length)){ cargarPub('realizados');
     el.innerHTML=h+(P&&!P.cargando&&!P.datos?`<div class="empty"><b>Todavía no hay trabajos realizados en la nube</b>El Generador los sube en su próxima vuelta.</div>`:esqueleto(5,'Cargando trabajos realizados…')); return; }
   cargarPub('realizados');
   const todo=S.rPer==='todo';
   if(todo){ cargarPub('archivo'); if(!S.pubs.archivo||(!S.pubs.archivo.datos&&S.pubs.archivo.cargando)){ el.innerHTML=h+esqueleto(6,'Cargando el historial completo…'); return; } }
-  const D=P.datos, todos=datosReal(), base=filtrarReal(todos), m=mapaOps(todos);
+  const todos=datosReal(), base=filtrarReal(todos), m=mapaOps(todos);
   for(const o of [...S.rOps]) if(!Object.values(m).includes(o)) S.rOps.delete(o);
   const vis=filtrosReal(base, m, {ops:S.rOps, cats:S.rCats});
   vis.sort((a,b)=>S.rOrd==='ant'?String(a.f).localeCompare(String(b.f)):String(b.f).localeCompare(String(a.f)));
@@ -1565,9 +1578,11 @@ function prevLinea(placa, pv){
   let h='';
   for(const p of pv.abiertos) h+=`<span class="meta">🔧 Preventivo ${esc(p.tipo)} (${esc(sistemasPrev(p))}) en validación · ${esc(p.creado_por_nombre)} · ${esc(dia(p.fecha))}</span>`;
   const v=pv.val[0];
-  if(v) h+=`<span class="meta">✔ Preventivo ${esc(v.tipo)} validado · ${esc(dia(v.fecha))}${pv.valMotor===v?' · 0 % (estimado hasta el próximo status)':''}${v.status_estado?` · ${esc(STATUS_PREV[v.status_estado]||v.status_estado)}${v.status_semana?' '+esc(v.status_semana):''}${v.status_estado==='OBSERVADO'&&v.status_motivo?': '+esc(v.status_motivo):''}`:''}</span>`;
+  // 2.96: validado al instante: se dice «cambiado», con quién y cuándo; el administrador puede anularlo
+  if(v) h+=`<span class="meta">✔ Cambiado el ${esc(dia(v.fecha))} · preventivo ${esc(v.tipo)} (${esc(sistemasPrev(v))}) · ${esc(v.creado_por_nombre||'')}${pv.valMotor===v?' · 0 % hasta el próximo status':''}${v.status_estado?` · ${esc(STATUS_PREV[v.status_estado]||v.status_estado)}${v.status_semana?' '+esc(v.status_semana):''}${v.status_estado==='OBSERVADO'&&v.status_motivo?': '+esc(v.status_motivo):''}`:''}</span>`;
   const rech=pv.ps.find(p=>p.estado==='RECHAZADO'&&p.creado_por===S.uid&&diasDesde(p.validado_en)<=15);
-  if(rech) h+=`<span class="meta" style="color:var(--crit)">✖ Tu preventivo del ${esc(dia(rech.fecha))} fue rechazado: ${esc(rech.motivo_rechazo||'')}</span>`;
+  if(rech) h+=`<span class="meta" style="color:var(--crit)">✖ Tu preventivo del ${esc(dia(rech.fecha))} fue anulado: ${esc(rech.motivo_rechazo||'')}</span>`;
+  if(v&&esAdm()&&!v.status_estado) h+=`<div class="chips"><button class="chip" data-pva="${esc(v.id)}">✖ Anular (mal registrado)</button></div>`;
   const mio=pv.abiertos.find(p=>p.creado_por===S.uid);
   const ambos=pv.abiertos.some(p=>p.motor)&&pv.abiertos.some(p=>p.caja||p.corona);
   h+=`<div class="chips">${ambos?'':`<button class="chip" data-pvf="${esc(placa)}">Finalizar preventivo</button>`}${mio?`<button class="chip" data-pvp="${esc(placa)}">+ Pendiente encontrado</button>`:''}</div>`;
@@ -1645,7 +1660,7 @@ function abrirPreventivo(placa){
           p_criticidad:x.crit||5, p_fecha:fe, p_codigo:null, p_fotos:[]});
         if(r.error) throw new Error(esRed(r.error)?'Failed: sin señal':'PEND_PREV_FALLO');
         x.ok=true; n++; }
-      toast(`Preventivo de ${placaF} enviado: queda en validación.${n?` ${n} pendiente(s) añadido(s).`:''}`); cargar(); if(n){ S.pendAl=0; cargarMisPend(); }
+      toast(`Preventivo de ${placaF} registrado: la unidad ya figura como cambiada.${n?` ${n} pendiente(s) añadido(s).`:''}`); cargar(); if(n){ S.pendAl=0; cargarMisPend(); }
     } finally { ok.textContent='Guardar'; }
   });
   S.x.max=19; S.x.tab=null; S.x.tabRuta=null; S.x.rutas=null; S.x.tipo=''; S.x.t=Date.now(); S.x.prevOk=false; S.x.conPend=false; S.x.pends=[];
@@ -1697,6 +1712,13 @@ function pintarPendPrev(){
     <select id="pvPc${i}" aria-label="Especialidad del pendiente ${i+1}"><option value="">Especialidad…</option>${Object.entries(CAT).map(([k,v])=>`<option value="${k}"${k===x.cat?' selected':''}>${v}</option>`).join('')}</select>
     <div class="chips">${PRIOS().map(([n,t])=>`<button type="button" class="chip" data-pi="${i}" data-pcr="${n}" aria-pressed="${x.crit===n}">${esAdm()?'Prioridad '+t:t}</button>`).join('')}</div>
   </div>`).join('');
+}
+function anularPrev(id){
+  const p=(S.prev||[]).find(x=>x.id===id); if(!p) return;
+  hojaSimple('Anular preventivo · '+p.placa, `<p class="sub">Preventivo ${esc(p.tipo)} del ${esc(dia(p.fecha))}, registrado por ${esc(p.creado_por_nombre||'')}. No se borra: queda anulado con el motivo y la unidad vuelve a su estado del status.</p><div><label class="lb" for="xMot">Motivo (lo ve el técnico)</label><textarea id="xMot" required placeholder="Por ejemplo: placa equivocada"></textarea></div>`, async()=>{
+    const m=$('xMot').value.trim(); if(!m) throw new Error('FALTA_MOTIVO');
+    const q=await sb.rpc('anular_preventivo',{p_id:id, p_motivo:m}); if(q.error) throw q.error;
+    toast(`Preventivo de ${p.placa} anulado.`); cargar(); });
 }
 async function validarPrev(id, aprobar, btn){
   const p=(S.prev||[]).find(x=>x.id===id); if(!p) return;
@@ -2199,6 +2221,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.edp) abrirEditarPend(b.dataset.edp);
   else if(b.dataset.pvf!==undefined) abrirPreventivo(b.dataset.pvf);
   else if(b.dataset.pvv) validarPrev(b.dataset.pvv, true, b);
+  else if(b.dataset.pva) anularPrev(b.dataset.pva);
   else if(b.dataset.pvr) validarPrev(b.dataset.pvr, false, b);
   else if(b.dataset.pvp) abrirReg('PENDIENTE', b.dataset.pvp);
   else if(b.dataset.sal) salioDelTaller(b.dataset.sal);
@@ -2892,24 +2915,32 @@ const catsTec = t => { const e=sinT(t&&t.especialidad||''); return Object.keys(C
 function abrirArmar(){
   if(!esAdm()) return;
   const hoy=hoyISO(), f=(S.dia&&S.dia>=hoy)?S.dia:hoy;
-  S.ap={f, u:[], sel:''};
+  S.ap={f, u:[], sel:'', raras:[]};
   cargarArmarDe(f);
   if(!S.pend||Date.now()-(S.pendAl||0)>60000) cargarPend().then(()=>{ if($('apU')) pintarArmar(); });
   const max=new Date(Date.now()+7*86400000), mx=max.getFullYear()+'-'+String(max.getMonth()+1).padStart(2,'0')+'-'+String(max.getDate()).padStart(2,'0');
   hojaSimple('Armar el plan del día', `<div class="dos" style="display:grid;grid-template-columns:1fr 2fr;gap:10px">
       <div><label class="lb" for="apF">Día</label><input type="date" id="apF" value="${esc(f)}" min="${esc(hoy)}" max="${esc(mx)}"></div>
-      <div><label class="lb" for="apPl">Placas (pega varias)</label><textarea id="apPl" style="min-height:46px" placeholder="BAI-908, C6T-993…"></textarea></div></div>
+      <div><label class="lb" for="apPl">Placas (escribe una y elige de la lista, o pega varias)</label><input type="text" id="apUno" list="dlFlota" autocomplete="off" placeholder="Escribe la placa: BAI…" style="text-transform:uppercase;margin-bottom:6px" aria-label="Agregar una placa"><textarea id="apPl" style="min-height:46px" placeholder="o pega varias: BAI-908, C6T-993…"></textarea></div></div>
+    <div id="apRaras" class="note" hidden style="margin:6px 0"></div>
     <div class="ap-grid">
       <div><label class="lb">Responsables <span class="sub" style="text-transform:none;letter-spacing:0">· arrástralos a la unidad, o toca uno y luego la unidad</span></label><div class="chips ap-tecs" id="apT"></div></div>
       <div><label class="lb">Unidades del plan</label><div id="apU" class="ap-us"></div></div>
     </div>`, publicarArmar, 'Publicar plan');
   $('shX').querySelector('.sheet').classList.add('ancha');
   $('apF').onchange=()=>{ S.ap.f=$('apF').value||hoy; cargarArmarDe(S.ap.f); pintarArmar(); };
-  $('apPl').oninput=()=>{ const ps=leerPlacas($('apPl').value); let n=0;
-    for(const p of ps) if(!S.ap.u.some(u=>u.p===p)){ S.ap.u.push({p, z:'TALLER', as:[]}); n++; }
-    if(n&&/[\s,;]$/.test($('apPl').value)) $('apPl').value='';
+  // 2.96: solo entran placas de la flota; una que no existe (p. ej. CLA-954 por CLA-945) pide confirmar
+  const sumar=ps=>{ let n=0;
+    for(const p of ps){ if(S.ap.u.some(u=>u.p===p)) continue;
+      if(enFlota(p)){ S.ap.u.push({p, z:'TALLER', as:[]}); S.ap.raras=S.ap.raras.filter(x=>x!==p); n++; }
+      else if(!S.ap.raras.includes(p)) S.ap.raras.push(p); }
+    return n; };
+  $('apPl').oninput=()=>{ const ps=leerPlacas($('apPl').value); const n=sumar(ps);
+    if((n||S.ap.raras.length)&&/[\s,;]$/.test($('apPl').value)) $('apPl').value='';
     pintarArmar(); };
+  $('apUno').oninput=()=>{ const ps=leerPlacas($('apUno').value); if(!ps.length) return; sumar(ps); $('apUno').value=''; pintarArmar(); };
   $('apPl').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('apPl').value=''; } };
+  $('apUno').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const ps=leerPlacas($('apUno').value); if(ps.length){ sumar(ps); $('apUno').value=''; pintarArmar(); } } };
   const sh=$('shX').querySelector('.sheet');      // la hoja se rehace cada vez: sus escuchas no se acumulan
   sh.addEventListener('click',e=>{
     const t=e.target.closest('[data-apt]'), q=e.target.closest('[data-apq]'), x=e.target.closest('[data-apx]'), z=e.target.closest('[data-apz]'), u=e.target.closest('[data-apu]');
@@ -2917,6 +2948,9 @@ function abrirArmar(){
     if(x){ const un=S.ap.u.find(v=>v.p===x.dataset.apx); if(un) un.as=un.as.filter(n=>n!==x.dataset.apn); pintarArmar(); return; }
     if(q){ S.ap.u=S.ap.u.filter(v=>v.p!==q.dataset.apq); pintarArmar(); return; }
     if(z){ const un=S.ap.u.find(v=>v.p===z.dataset.apz); if(un) un.z=un.z==='TALLER'?'ARENA':'TALLER'; pintarArmar(); return; }
+    const rr=e.target.closest('[data-apr]');
+    if(rr){ const malo=rr.dataset.apr, bueno=rr.dataset.apb||''; S.ap.raras=S.ap.raras.filter(x=>x!==malo);
+      const p=bueno||(rr.dataset.apigual?malo:''); if(p&&!S.ap.u.some(v=>v.p===p)) S.ap.u.push({p, z:'TALLER', as:[]}); pintarArmar(); return; }
     if(u&&S.ap.sel){ asignarAp(u.dataset.apu, S.ap.sel); return; }
   });
   sh.addEventListener('dragstart',e=>{ const t=e.target.closest('[data-apt]'); if(t){ e.dataTransfer.setData('text/plain',t.dataset.apt); e.dataTransfer.effectAllowed='copy'; } });
@@ -2937,8 +2971,20 @@ function asignarAp(placa, nombre){
   pintarArmar();
 }
 function pendDe(placa){ return (S.pend||[]).filter(x=>x.placa===placa&&(x.estado==='ABIERTO'||x.estado==='EN_ORDEN')); }
+// 2.96: placas de la flota y las más parecidas a una mal escrita (una o dos letras de diferencia)
+const enFlota = p => !Object.keys(S.flota||{}).length || !!(S.flota||{})[p];
+function distancia(a,b){ const m=a.length,n=b.length, d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]); for(let j=1;j<=n;j++) d[0][j]=j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){ d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1); }
+  return d[m][n]; }
+function parecidas(p){ return Object.keys(S.flota||{}).map(k=>[k,distancia(k,p)]).filter(x=>x[1]<=2).sort((a,b)=>a[1]-b[1]||a[0].localeCompare(b[0])).slice(0,4).map(x=>x[0]); }
 function pintarArmar(){
   const T=$('apT'), U=$('apU'); if(!T||!U) return;
+  const RA=$('apRaras');
+  if(RA){ RA.hidden=!S.ap.raras.length;
+    RA.innerHTML=S.ap.raras.map(p=>{ const sg=parecidas(p);
+      return `<div style="margin:2px 0">⚠ <b>${esc(p)}</b> no está en la flota.${sg.length?' ¿Quisiste decir?':''} ${sg.map(x=>`<button type="button" class="chip" data-apr="${esc(p)}" data-apb="${esc(x)}">${esc(x)}</button>`).join(' ')}
+        <button type="button" class="btn sm" data-apr="${esc(p)}" data-apigual="1">Agregar igual</button> <button type="button" class="btn sm" data-apr="${esc(p)}" aria-label="Descartar ${esc(p)}">✕</button></div>`; }).join(''); }
   const carga={}; for(const u of S.ap.u) for(const n of u.as) carga[n]=(carga[n]||0)+1;
   T.innerHTML=tecsPlan().map(t=>`<button type="button" class="chip ap-tec" draggable="true" data-apt="${esc(t.nombre)}" aria-pressed="${S.ap.sel===t.nombre}">${esc(t.nombre)}<span class="n">${esc((catsTec(t).map(k=>CAT[k]).join('/')||t.especialidad||'').slice(0,22))}${carga[t.nombre]?' · '+carga[t.nombre]:''}</span></button>`).join('')||'<span class="meta">No hay técnicos activos.</span>';
   if(!S.ap.u.length){ U.innerHTML=`<div class="empty" style="margin:0"><b>Sin unidades</b>Pega las placas arriba.</div>`; return; }
@@ -2946,7 +2992,7 @@ function pintarArmar(){
     const ps=pendDe(u.p), por={}; for(const x of ps){ const c=catDeEsp(x.especialidad); por[c]=(por[c]||0)+1; }
     const crit=ps.filter(x=>(x.criticidad||0)>=8).length;
     return `<div class="ap-u${u.z==='ARENA'?' arena':''}" data-apu="${esc(u.p)}">
-      <div class="ap-h"><span class="plate">${esc(u.p)}</span><span class="meta">${ps.length} pendiente(s)${crit?` · <b style="color:var(--crit)">${crit} críticos</b>`:''}${S.pend?'':' · cargando…'}</span>
+      <div class="ap-h"><span class="plate">${esc(u.p)}</span>${enFlota(u.p)?'':`<span class="meta" style="color:var(--crit)">⚠ no está en la flota</span>`}<span class="meta">${ps.length} pendiente(s)${crit?` · <b style="color:var(--crit)">${crit} críticos</b>`:''}${S.pend?'':' · cargando…'}</span>
         <button type="button" class="chip" data-apz="${esc(u.p)}" title="Cambiar zona">${u.z==='ARENA'?'🅰 Arena':'🔧 Taller'}</button><button type="button" class="btn sm" data-apq="${esc(u.p)}" aria-label="Quitar ${esc(u.p)}">✕</button></div>
       <div class="meta">${Object.entries(por).map(([c,n])=>`<span>${esc(CAT[c]||c)} ${n}</span>`).join(' · ')||'sin pendientes en la nube'}</div>
       <div class="ap-as">${u.as.map(n=>`<span class="pill tec">${esc(n)} <button type="button" data-apx="${esc(u.p)}" data-apn="${esc(n)}" aria-label="Quitar a ${esc(n)}">×</button></span>`).join('')||`<span class="meta">${S.ap.sel?'Toca aquí para asignar a '+esc(S.ap.sel):'Suelta aquí a su responsable'}</span>`}</div></div>`; }).join('');
