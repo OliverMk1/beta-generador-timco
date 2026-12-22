@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zX9LRkI3EbFHOcIHce1pk5lTzQKendoakkir8BgzVFY=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/jVtyBnaJElqBrGjAMEc6TsqDuHzIOf8sFM+abaP82A=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -711,7 +711,7 @@ async function cargarYa(){
       sb.from('notas_plan').select('fecha,placa,nota').gte('fecha',new Date(Date.now()-21*86400000).toISOString().slice(0,10)),
       // 2.66: entradas y salidas del taller (si la nube aún no tiene el paso 13, queda vacío)
       // 2.74: quien tiene la vista simple (Bryan, Roy) no usa Taller: no se le baja
-      simple()?Promise.resolve({data:[],error:null}):sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400),
+      simple()?Promise.resolve({data:[],error:null}):sb.from('taller_movimientos').select('*').or(`salio_en.is.null,entro_en.gte."${new Date(Date.now()-30*86400000).toISOString()}"`).order('entro_en',{ascending:false}).limit(400),
       // 2.72: cotizaciones (si la nube aún no tiene el paso 17, la pestaña no aparece)
       sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300),
       // 2.78: lo que el administrador dictó para el plan (la nube solo se lo da a los administradores)
@@ -2115,7 +2115,7 @@ function pintarTaller(){
 async function cargarTaller(){
   try{
     const [es,tm]=await Promise.all([sb.from('estadias').select('*').eq('activo',true),
-      sb.from('taller_movimientos').select('*').gte('entro_en',new Date(Date.now()-30*86400000).toISOString()).order('entro_en',{ascending:false}).limit(400)]);
+      sb.from('taller_movimientos').select('*').or(`salio_en.is.null,entro_en.gte."${new Date(Date.now()-30*86400000).toISOString()}"`).order('entro_en',{ascending:false}).limit(400)]);
     if(!es.error) S.est=es.data||[]; S.mov=(tm&&!tm.error)?(tm.data||[]):S.mov;
   }catch(_){}
   render();
@@ -3163,9 +3163,10 @@ PDF_SRI[T3_LIBS[0]]='sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTa
 PDF_SRI[T3_LIBS[1]]='sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i';
 const T3_BAHIAS=[['C1','C',-20.5,-11.4,6.6,17,0],['C2','C',-13.9,-11.4,5.4,17,0],['C3','C',-8.3,-11.4,5.4,17,0],['C4','C',-2.7,-11.4,5.4,17,0],
   ['T1','T',12.8,-0.6,4.1,15,-Math.PI/2],['T2','T',12.8,3.7,4.1,15,-Math.PI/2],['T3','T',12.8,8,4.1,15,-Math.PI/2],['T4','T',12.8,12.3,4.1,15,-Math.PI/2]];
-// 2.97.1: bahías adicionales en el patio (debajo de las carretas, frente a los tractos): ahí esperan
-// las unidades que no tienen bahía (cuando entran más de las que caben). Solo se dibujan; no se guardan.
-const T3_EXTRA=[['A1','A',-17,-0.6,4.1,15,Math.PI/2],['A2','A',-17,3.7,4.1,15,Math.PI/2],['A3','A',-17,8,4.1,15,Math.PI/2],['A4','A',-17,12.3,4.1,15,Math.PI/2]];
+// 2.97.2: bahías adicionales AFUERA del galpón (al costado izquierdo, detrás del patio), donde no tapan la salida de las
+// carretas ni de los tractos. Solo van ahí las que no entran en las 8 bahías o las que el administrador
+// pasó a adicional. Solo se dibujan; no se guardan.
+const T3_EXTRA=[-0.6,3.7,8,12.3].map((z,i)=>['A'+(i+1),'A',-34,z,4.1,15,Math.PI/2]);
 const T3={sel:null, bah:null, mover:false, u:[], firma:''};
 const t3Horas = d => (Date.now()-new Date(d))/3600000;
 const t3Dur = h => h<48?`${Math.max(0,Math.round(h))} h`:`${Math.floor(h/24)} d ${Math.round(h%24)} h`;
@@ -3178,7 +3179,7 @@ function t3Unidades(adentro){
     const sub=t==='T'?(/cami/i.test(st)?'Camión':'Tracto'):(st?st[0].toUpperCase()+st.slice(1).toLowerCase():'Carreta');
     const ords=S.ord.filter(o=>o.placa===a.placa&&!CERRADAS.includes(o.estado)).map(o=>({id:o.id, esp:o.especialidad||'',
       n:S.trab.filter(x=>x.orden_id===o.id&&x.estado==='PENDIENTE').length}));
-    return {...a, t, sub, bahia:b, ords, por:(m&&m.bahia_nombre)||''};
+    return {...a, t, sub, bahia:b, ords, por:(m&&m.bahia_nombre)||'', nueva:!!(m&&f.ti&&!m.bahia&&!m.bahia_en)};
   }).map((u,_,todas)=>{ if(u.bahia) return u; const k=todas.filter(x=>!x.bahia).indexOf(u); return {...u, extra:k<T3_EXTRA.length?T3_EXTRA[k][0]:''}; });
 }
 function t3Parar(){ if(T3.r) T3.r.setAnimationLoop(null); }
@@ -3222,7 +3223,7 @@ function t3Escena(){
     for(const y of [0.2,2.4,4.6,6.8]){ caja(4.1,0.12,2.2,M('#c4432b'),x,y,z); for(let k=0;k<3;k++) if((i+k+y*3)%4>0.6) caja(1.1,1.3,1.6,M(['#c9a26a','#b88d55','#d6b47e'][k]),x-1.3+k*1.3,y+0.75,z); } }
   const mc=new THREE.Group(); caja(1.3,1,2.2,M('#f2c200'),0,0.9,0,mc); caja(1.2,1.4,0.1,M('#222'),0,2.2,-0.4,mc); caja(0.1,2.6,0.1,M('#333'),-0.4,1.4,-1.15,mc); caja(0.1,2.6,0.1,M('#333'),0.4,1.4,-1.15,mc);
   mc.position.set(17,0,-9); mc.rotation.y=0.6; sc.add(mc);
-  { const pm=plano(13,1.6,new THREE.MeshBasicMaterial({map:letrero('PATIO DE MANIOBRA',64,1024,128),transparent:true,opacity:.75}),-2.5,0.05,6); pm.rotation.z=Math.PI/2; }
+  plano(20,2.5,new THREE.MeshBasicMaterial({map:letrero('PATIO DE MANIOBRA',64,1024,128),transparent:true,opacity:.75}),-9,0.05,6);
   plano(7,1.75,new THREE.MeshBasicMaterial({map:letrero('ALMACÉN',64,512,128),transparent:true}),12.8,0.05,-13.5);
   // bahías: se arman en coordenadas propias (entrada en +z) y luego se giran
   T3.b=T3_BAHIAS.concat(T3_EXTRA).map(([id,tipo,x,z,w,d,rot])=>{
@@ -3259,7 +3260,7 @@ function t3Escena(){
     const hu=ray.intersectObjects(T3.gu.children,true).find(h=>h.object.userData.u);
     if(hu&&!T3.mover){ t3Elegir(hu.object.userData.u); return; }
     const hb=ray.intersectObjects(T3.b.map(b=>b.piso)).find(h=>h.object.userData.bahia); if(hb) t3TocarBahia(hb.object.userData.bahia.id); });
-  T3.vistas={general:[new THREE.Vector3(-34,30,46),new THREE.Vector3(0,0,-4)], arriba:[new THREE.Vector3(-1.9,78,6),new THREE.Vector3(-2,0,-3)]};
+  T3.vistas={general:[new THREE.Vector3(-36,40,52),new THREE.Vector3(-8,0,-1)], arriba:[new THREE.Vector3(-10,86,0),new THREE.Vector3(-10,0,-1)]};
   cam.position.copy(T3.vistas.general[0]); ctl.target.copy(T3.vistas.general[1]);
   if(box.clientWidth/Math.max(1,box.clientHeight)<1.3) cam.position.sub(ctl.target).multiplyScalar(1.5).add(ctl.target);
   const tam=()=>{ const w=box.clientWidth, h=box.clientHeight; if(!w||!h) return; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); };
@@ -3278,8 +3279,21 @@ function t3Vista(k){ if(!T3.listo) return;
   if(T3.cam.aspect<1.3){ const f=1.3/T3.cam.aspect; p.sub(t).multiplyScalar(Math.min(f,2.4)).add(t); }   // celular: más lejos para que entre todo
   t3Volar(p,t); }
 const t3Msg = t => { $('t3Msg').textContent=t; };
+// 2.97.2: la unidad que entra y nunca fue ubicada va sola a la primera bahía libre de su tipo (queda
+// guardada). Las que no entran, o las que el administrador pasó a adicional, quedan en las adicionales.
+async function t3AutoUbicar(){
+  if(T3.auto||!esAdm()) return false;
+  const libres={T:[],C:[]}; for(const [id,tipo] of T3_BAHIAS) if(!T3.u.some(u=>u.bahia===id)) libres[tipo].push(id);
+  const van=T3.u.filter(u=>u.nueva&&u.id&&libres[u.t].length).map(u=>[u,libres[u.t].shift()]);
+  if(!van.length) return false;
+  T3.auto=true; let algo=false;
+  try{ for(const [u,b] of van){ const {error}=await sb.rpc('asignar_bahia',{p_id:u.id, p_bahia:b}); if(error){ if(/asignar_bahia|PGRST202/i.test(error.message||'')) break; } else algo=true; } }
+  finally{ T3.auto=false; }
+  if(algo) cargarTaller(); return algo;
+}
 async function t3Pintar(adentro){
   T3.u=t3Unidades(adentro);
+  if(T3.u.some(u=>u.nueva&&u.id)) t3AutoUbicar();
   if(T3.sel&&!T3.u.some(u=>u.placa===T3.sel)){ T3.sel=null; T3.mover=false; }
   t3Panel();
   if(!(await t3Cargar())) return;
@@ -3319,7 +3333,7 @@ async function t3Guardar(u,bahia){
       m.includes('NO_AUTORIZADO')?'Solo un administrador ubica las unidades.':m.includes('YA_SALIO')?`${u.placa} ya salió del taller.`:
       /asignar_bahia|PGRST202|function/i.test(m)?'Falta activar las bahías en la nube (paso 29).':'No se pudo guardar: '+m);
     t3Panel(); return; }
-  T3.mover=false; T3.bah=bahia||null; t3Msg(bahia?`${u.placa} quedó en la bahía ${bahia}.`:`${u.placa} pasó a las bahías adicionales del patio.`);
+  T3.mover=false; T3.bah=bahia||null; t3Msg(bahia?`${u.placa} quedó en la bahía ${bahia}.`:`${u.placa} pasó a las bahías adicionales, al costado del galpón.`);
   toast(bahia?`✅ ${u.placa} → bahía ${bahia}`:`${u.placa} → adicional`); cargarTaller();
 }
 function t3Accion(a){
@@ -3337,7 +3351,7 @@ function t3Panel(){
   let h=`<div class="t3-kp"><div><b>${ocT}/4</b><span>bahías de tractos y camiones</span></div><div><b>${ocC}/4</b><span>bahías de carretas y furgones</span></div>
     <div><b>${U.length}</b><span>unidades en el taller</span></div><div><b>${U.length?t3Dur(mx):'—'}</b><span>la que más lleva</span></div></div>`;
   if(s) h+=`<div class="t3-det"><h3>${esc(s.placa)}</h3><p class="sub">${esc(s.sub)}${s.motivo?' · '+esc(s.motivo):''}</p>
-    <p>${s.bahia?`<b>Bahía ${esc(s.bahia)}</b>`:`<b>Bahía adicional ${esc(s.extra||'')}</b> (patio)`} · entró ${esc(hora(s.desde))} · lleva <b style="color:${t3Color(t3Horas(s.desde))}">${t3Dur(t3Horas(s.desde))}</b></p>
+    <p>${s.bahia?`<b>Bahía ${esc(s.bahia)}</b>`:`<b>Bahía adicional ${esc(s.extra||'')}</b> (al costado del galpón)`} · entró ${esc(hora(s.desde))} · lleva <b style="color:${t3Color(t3Horas(s.desde))}">${t3Dur(t3Horas(s.desde))}</b></p>
     ${s.quien?`<p class="sub">La metió ${esc(s.quien)}${s.por?` · ubicada por ${esc(s.por)}`:''}</p>`:''}${s.nota?`<p>📝 ${esc(s.nota)}</p>`:''}
     ${s.ords.length?`<p>Órdenes abiertas:</p>${s.ords.map(o=>`<button class="btn sm" data-ir="${esc(o.id)}">${esc(o.id)}${o.esp?' · '+esc(o.esp):''} · ${o.n} pendiente(s)</button>`).join('')}`:'<p class="sub">Sin orden abierta</p>'}
     <div class="bts"><button class="btn primary" data-t3a="mover">${T3.mover?'Toca la bahía nueva… (cancelar)':s.bahia?'Mover a otra bahía':'Ubicar en una bahía'}</button>
