@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q77mT65ccaCURntHg3rPIqNpdVmqwfYJLg2EIdV+QMk='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1F3864">
@@ -145,13 +145,24 @@ async function traer(){
     body:JSON.stringify({p_clave:ST.clave,p_dias:ST.dias})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){ const m=(j&&(j.message||j.hint))||''; const e=new Error(m); e.codigo=/CLAVE/.test(m)?(/SIN_CLAVE/.test(m)?'SIN':'CLAVE'):'RED'; throw e; }
+  // 2.95: la clave mala y el bloqueo llegan como respuesta, no como error
+  if(j&&j.error==='CLAVE'){ const e=new Error('CLAVE'); e.codigo='CLAVE'; e.quedan=j.quedan; throw e; }
+  if(j&&j.error==='BLOQUEADO'){ const e=new Error('BLOQUEADO'); e.codigo='BLOQ'; e.hasta=j.hasta; throw e; }
   return j;
+}
+function msgErr(e){
+  if(e.codigo==='SIN') return 'El tablero todavía no tiene clave. Pídela a Mantenimiento.';
+  if(e.codigo==='CLAVE') return 'Clave incorrecta.'+(e.quedan>0&&e.quedan<5?` Te quedan ${e.quedan} intento${e.quedan>1?'s':''}.`:'');
+  if(e.codigo==='BLOQ'){ const h=e.hasta?new Date(e.hasta):null;
+    return 'Demasiados intentos con clave equivocada. Prueba de nuevo'+(h&&!isNaN(h)?' a las '+h.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}):' en 15 minutos')+'.'; }
+  return 'Sin conexión. Inténtalo de nuevo.';
 }
 async function cargar(){
   try{ ST.datos=await traer(); $('estado').innerHTML=`<b></b>Actualizado ${new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})}`; pintar(); }
   catch(e){
     if(e.codigo==='CLAVE'||e.codigo==='SIN'){ guarda.set(''); ST.clave=''; mostrar('login');
-      $('err').textContent = e.codigo==='SIN' ? 'El tablero todavía no tiene clave. Pídela a Mantenimiento.' : 'Clave incorrecta.'; }
+      $('err').textContent = msgErr(e); }
+    else if(e.codigo==='BLOQ') $('estado').textContent='En pausa por intentos fallidos · '+msgErr(e);
     else $('estado').textContent='Sin conexión · reintentando';
   }
 }
@@ -275,7 +286,7 @@ function csv(){
 }
 $('fLogin').onsubmit=async e=>{ e.preventDefault(); $('err').textContent=''; ST.clave=$('clave').value; $('bEntrar').disabled=true;
   try{ ST.datos=await traer(); guarda.set(ST.clave); $('clave').value=''; pintar(); $('estado').innerHTML='<b></b>En vivo'; }
-  catch(er){ $('err').textContent = er.codigo==='CLAVE' ? 'Clave incorrecta.' : er.codigo==='SIN' ? 'El tablero todavía no tiene clave. Pídela a Mantenimiento.' : 'Sin conexión. Inténtalo de nuevo.'; }
+  catch(er){ $('err').textContent = msgErr(er); }
   $('bEntrar').disabled=false; };
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ ST.dias=+b.dataset.d; document.querySelectorAll('[data-d]').forEach(x=>x.setAttribute('aria-pressed',x===b)); cargar(); });
 document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{ ST.g=b.dataset.g; try{localStorage.setItem('tablero_evo',ST.g)}catch(_){}; if(ST.datos) pintarEvo(ST.datos); });
