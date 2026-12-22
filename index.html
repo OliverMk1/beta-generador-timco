@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-umS7RQ002TtEpXkVWxp48xTA0JBJ7fyd8Cd0P9RFoMY=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sQsZ4T/GRv8qyei1mxtD0MvSUB+82QFMeOuenwdGsfY=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -299,6 +299,39 @@ a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
   .kpis{grid-template-columns:repeat(4,minmax(0,180px))}
   .thumb{width:84px;height:84px}
 }
+/* 2.97 · Taller 3D e indicadores (solo administradores) */
+.t3-vis{margin-bottom:12px}
+.t3{display:grid;gap:12px}
+.t3-esc{position:relative;height:58vh;min-height:340px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#cdd5dc}
+.t3-esc canvas{display:block;width:100%;height:100%;touch-action:none}
+.t3-ctr{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+.t3-ctr .chip{background:rgba(27,29,34,.86);color:#fff;border-color:transparent}
+.t3-ctr .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.t3-msg{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(255,255,255,.93);color:#16202b;font-size:13px;padding:8px 11px;border-radius:8px;z-index:2}
+.t3-carga{position:absolute;inset:0;display:grid;place-items:center;color:#16202b;font-weight:600;z-index:1}
+.t3-pan{display:grid;gap:10px;align-content:start}
+.t3-kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.t3-kp div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.t3-kp b{display:block;font:700 22px var(--f-display)}.t3-kp span{font-size:12px;color:var(--muted)}
+.t3-det{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px;font-size:14px}
+.t3-det h3{margin:0;font:700 22px var(--f-display)}.t3-det p{margin:0}.t3-det .sub{margin:0}
+.t3-det .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.t3-bah{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer;color:var(--fg);font:500 14px var(--f-body)}
+.t3-bah[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.t3-bah.dest{border-color:var(--ok);background:var(--ok-bg)}
+.t3-bah .id{display:grid;place-items:center;height:32px;border-radius:7px;color:#fff;font:700 15px var(--f-display)}
+.t3-bah small{display:block;color:var(--muted);font-size:12px}
+.t3-libre{color:var(--ok);font-weight:600}
+.t3-ind{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.t3-ind .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.t3-ind h3{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.t3-big{font:700 34px var(--f-display);line-height:1}.t3-big small{display:block;font:400 13px var(--f-body);color:var(--muted);margin-top:4px}
+.t3-row{display:grid;grid-template-columns:92px 1fr 34px;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.t3-row i{display:block;height:12px;border-radius:6px;background:var(--steel);min-width:2px}.t3-row b{text-align:right}
+.t3-cols{display:flex;align-items:flex-end;gap:8px;height:150px}
+.t3-cols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--muted);gap:3px}
+.t3-cols i{display:block;width:100%;max-width:38px;background:var(--accent);border-radius:5px 5px 0 0;min-height:2px}.t3-cols b{color:var(--fg);font-size:12px}
+@media (min-width:1000px){ .t3{grid-template-columns:minmax(0,1fr) 330px;align-items:start} .t3-esc{height:calc(100vh - 190px)} .t3-pan{max-height:calc(100vh - 190px);overflow:auto} }
 </style>
 </head>
 <body>
@@ -343,7 +376,17 @@ a.vfoto,img.thumb,.foto .ft img{cursor:zoom-in}
     <section id="pAce" data-p="ace" hidden></section>
     <section id="pHist" data-p="hist" hidden></section>
     <section id="pAux" data-p="aux" hidden></section>
-    <section id="pTal" data-p="tal" hidden></section>
+    <section id="pTal" data-p="tal" hidden>
+      <div id="talV"></div>
+      <div id="t3d" class="t3" hidden>
+        <div class="t3-esc" id="t3Esc"><div class="t3-carga" id="t3Carga">Cargando el taller 3D…</div>
+          <div class="t3-ctr"><button class="chip" data-t3v="general" aria-pressed="true">Vista general</button><button class="chip" data-t3v="arriba" aria-pressed="false">Desde arriba</button><button class="chip" data-t3v="gira" aria-pressed="false">Recorrido</button></div>
+          <div class="t3-msg" id="t3Msg">Arrastra para girar, pellizca o usa la rueda para acercar. Toca una unidad o una bahía.</div></div>
+        <div class="t3-pan" id="t3Pan"></div>
+      </div>
+      <div id="talInd" hidden></div>
+      <div id="talL"></div>
+    </section>
     <section id="pCot" data-p="cot" hidden></section>
     <section id="pPend" data-p="pend" hidden>
       <div class="adm"><button class="btn primary" data-rg="PENDIENTE">+ Nuevo pendiente</button><button class="btn" id="pGenNueva">Generar orden</button></div>
@@ -758,7 +801,7 @@ document.querySelector('nav.tabs').addEventListener('click',e=>{ const b=e.targe
 // 2.93: al pasar el mouse o apoyar el dedo, ya se pide lo de esa pestaña
 for(const ev of ['pointerenter','pointerdown']) document.querySelector('nav.tabs').addEventListener(ev,e=>{ const b=e.target.closest&&e.target.closest('button[data-tab]'); if(b) precargaPestana(b.dataset.tab); },true);
 function irA(tab){
-  S.tab=tab;
+  S.tab=tab; if(tab!=='tal') t3Parar();
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===tab?'page':'false'));
   document.querySelectorAll('main > section[data-p]').forEach(s=>{ s.hidden = s.dataset.p!==tab;
     if(!s.hidden){ s.classList.remove('entra'); void s.offsetWidth; s.classList.add('entra'); } });
@@ -766,6 +809,7 @@ function irA(tab){
 }
 function render(){
   if(!S.listo) return;                                // 2.92: nada se pinta antes de saber quién entra
+  if(!S.hashVisto&&S.me&&location.hash==='#taller3d'){ S.hashVisto=true; if(esAdm()){ S.talV='3d'; if(S.tab!=='tal'){ irA('tal'); return; } } }
   const enCola=new Set(S.cola.map(c=>c.id));
   const pend=S.trab.filter(t=>{ const o=S.ord.find(o=>o.id===t.orden_id)||{}; return t.estado==='PENDIENTE' && !enCola.has(t.id) && !CERRADAS.includes(o.estado) && o.id && ordMia(o); }).length;
   $('nOrd').hidden=!pend; $('nOrd').textContent=pend;
@@ -2032,8 +2076,15 @@ function disponibilidad(adentro){
   return {act:act.size, tal, pct:Math.round(1000*(act.size-tal)/act.size)/10};
 }
 function pintarTaller(){
-  const el=$('pTal'); if(!el) return;
+  const el=$('talL'); if(!el) return;
   const ya=Date.now(), mov=S.mov||[], adentro=quienesAdentro(); S.adentro=adentro;
+  // 2.97: el administrador elige Lista, Taller 3D o Indicadores
+  const vis=esAdm()?(S.talV||'lista'):'lista';
+  $('talV').innerHTML=esAdm()?`<div class="chips t3-vis">${[['lista','📋 Lista'],['3d','🏭 Taller 3D'],['ind','📊 Indicadores']].map(([k,t])=>`<button class="chip" data-talv="${k}" aria-pressed="${vis===k}">${t}</button>`).join('')}</div>`:'';
+  $('t3d').hidden=vis!=='3d'; $('talInd').hidden=vis!=='ind'; el.hidden=vis!=='lista';
+  if(vis==='3d') t3Pintar(adentro); else t3Parar();
+  if(vis==='ind') $('talInd').innerHTML=indicadoresHTML(adentro);
+  if(vis!=='lista') return;
   const dp=disponibilidad(adentro);
   let h='';
   if(dp){ const c=dp.pct>=95?'d-ok':dp.pct>=90?'d-warn':'d-crit';
@@ -2198,6 +2249,11 @@ $('pTal').addEventListener('click',e=>{
   else if(b.dataset.tsal) abrirSalida(b.dataset.tsal);
   else if(b.dataset.tedi) abrirEditar(b.dataset.tedi);
   else if(b.dataset.treg) abrirRegresar(b.dataset.treg);
+  else if(b.dataset.talv){ S.talV=b.dataset.talv; pintarTaller(); }
+  else if(b.dataset.t3v) t3Vista(b.dataset.t3v);
+  else if(b.dataset.t3b) t3TocarBahia(b.dataset.t3b);
+  else if(b.dataset.t3u) t3Elegir(b.dataset.t3u);
+  else if(b.dataset.t3a) t3Accion(b.dataset.t3a);
 });
 const confirmarSalida = p => { const k='sal:'+p; if(S.open.has(k)){ S.open.delete(k); return true; } S.open.add(k); toast(`Pulsa otra vez «Ya salió» para confirmar ${p}.`); setTimeout(()=>S.open.delete(k),5000); return false; };
 
@@ -3096,6 +3152,231 @@ document.addEventListener('click',e=>{
   const urls=grupo.map(x=>a?x.href:x.src), caps=grupo.map(x=>a?(x.title||''):'');
   verFotos(urls, grupo.indexOf(a||im), caps);
 }, true);
+// ---------- 2.97 · Taller 3D (solo administradores) ----------
+// El galpón según el croquis de Frank (22-12-2026): arriba a la izquierda 4 bahías de carretas y
+// furgones (C1 más ancha), arriba a la derecha el almacén y debajo, una tras otra, 4 bahías de
+// tractos y camiones que se cuadran de retroceso desde el patio. La bahía de cada unidad se guarda
+// en su ingreso abierto (taller_movimientos.bahia, paso 29): al salir, la bahía queda libre sola.
+const T3_LIBS=['https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
+               'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js'];
+PDF_SRI[T3_LIBS[0]]='sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C';
+PDF_SRI[T3_LIBS[1]]='sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i';
+const T3_BAHIAS=[['C1','C',-20.5,-11.4,6.6,17,0],['C2','C',-13.9,-11.4,5.4,17,0],['C3','C',-8.3,-11.4,5.4,17,0],['C4','C',-2.7,-11.4,5.4,17,0],
+  ['T1','T',12.8,-0.6,4.1,15,-Math.PI/2],['T2','T',12.8,3.7,4.1,15,-Math.PI/2],['T3','T',12.8,8,4.1,15,-Math.PI/2],['T4','T',12.8,12.3,4.1,15,-Math.PI/2]];
+const T3={sel:null, bah:null, mover:false, u:[], firma:''};
+const t3Horas = d => (Date.now()-new Date(d))/3600000;
+const t3Dur = h => h<48?`${Math.max(0,Math.round(h))} h`:`${Math.floor(h/24)} d ${Math.round(h%24)} h`;
+const t3Color = h => h>=72?'#d7191c':h>=24?'#d98200':'#1f8a70';
+function t3Unidades(adentro){
+  const porId=Object.fromEntries((S.mov||[]).map(m=>[String(m.id),m])), fl=Object.fromEntries((S.flotaU||[]).map(u=>[u.p,u])), usadas={};
+  return adentro.map(a=>{
+    const m=a.id?porId[String(a.id)]:null, f=fl[a.placa]||{}, st=String(f.st||''), t=f.ti==='C'?'C':'T';
+    let b=(m&&m.bahia)||''; if(b&&usadas[b]) b=''; if(b) usadas[b]=1;
+    const sub=t==='T'?(/cami/i.test(st)?'Camión':'Tracto'):(st?st[0].toUpperCase()+st.slice(1).toLowerCase():'Carreta');
+    const ords=S.ord.filter(o=>o.placa===a.placa&&!CERRADAS.includes(o.estado)).map(o=>({id:o.id, esp:o.especialidad||'',
+      n:S.trab.filter(x=>x.orden_id===o.id&&x.estado==='PENDIENTE').length}));
+    return {...a, t, sub, bahia:b, ords, por:(m&&m.bahia_nombre)||''};
+  });
+}
+function t3Parar(){ if(T3.r) T3.r.setAnimationLoop(null); }
+async function t3Cargar(){
+  if(T3.listo) return true;
+  if(!T3.cargando) T3.cargando=(async()=>{ if(!window.THREE) await cargarScript(T3_LIBS[0]); if(!THREE.OrbitControls) await cargarScript(T3_LIBS[1]); t3Escena(); T3.listo=true; })();
+  try{ await T3.cargando; return true; }
+  catch(e){ T3.cargando=null; $('t3Carga').textContent='No se pudo cargar el taller 3D. Revisa la señal y vuelve a entrar.'; return false; }
+}
+function t3Escena(){
+  const box=$('t3Esc'), r=new THREE.WebGLRenderer({antialias:true});
+  r.setPixelRatio(Math.min(devicePixelRatio,2)); r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap;
+  box.prepend(r.domElement); $('t3Carga').remove();
+  const sc=new THREE.Scene(); sc.background=new THREE.Color('#cdd5dc'); sc.fog=new THREE.Fog('#cdd5dc',90,190);
+  const cam=new THREE.PerspectiveCamera(42,1,0.5,400), ctl=new THREE.OrbitControls(cam,r.domElement);
+  ctl.enableDamping=true; ctl.maxPolarAngle=Math.PI*0.48; ctl.minDistance=12; ctl.maxDistance=140;
+  sc.add(new THREE.HemisphereLight('#ffffff','#8a8070',0.75));
+  const sol=new THREE.DirectionalLight('#ffffff',0.55); sol.position.set(-30,60,40); sol.castShadow=true; sol.shadow.mapSize.set(2048,2048);
+  Object.assign(sol.shadow.camera,{left:-60,right:60,top:60,bottom:-60}); sc.add(sol);
+  const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.8,metalness:.05,...o});
+  const caja=(w,h,d,mat,x,y,z,p=sc)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; p.add(m); return m; };
+  const textura=(dib,w=256,h=256)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; dib(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.anisotropy=4; return t; };
+  const plano=(w,d,mat,x,y,z,p=sc)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); m.receiveShadow=true; p.add(m); return m; };
+  const rayas=textura((g,w,h)=>{ g.fillStyle='#f2b705'; g.fillRect(0,0,w,h); g.fillStyle='#16171a'; for(let i=-h;i<w;i+=64){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+32,0); g.lineTo(i+32+h,h); g.lineTo(i+h,h); g.fill(); } });
+  rayas.wrapS=rayas.wrapT=THREE.RepeatWrapping;
+  const letrero=(txt,px,w,h)=>textura((g,cw,ch)=>{ g.fillStyle='#f2f2ee'; g.font=`bold ${px}px Arial, sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(txt,cw/2,ch/2); },w,h);
+  // suelo, piso del galpón, tierra y cerros del fondo
+  plano(220,160,M('#7d8085'),0,0,0); plano(220,50,M('#c9b48f'),0,0.01,-60); plano(46,34,M('#a9adb1',{roughness:.6}),-2,0.02,-3);
+  for(const [x,z,rd,h] of [[-70,-110,55,42],[0,-125,70,58],[75,-112,60,46]]){ const c=new THREE.Mesh(new THREE.ConeGeometry(rd,h,7),M('#b9aa92',{flatShading:true})); c.position.set(x,h/2-2,z); sc.add(c); }
+  // galpón: termina detrás de las bahías de tractos (x 21), sin columna delante de T4
+  const W=46, XC=-2, D=34, Z0=-20, Z1=14, R=45, A=Math.asin((W/2+0.6)/R), yA=10-R*Math.cos(A);
+  for(const [x,z] of [[-25,Z0],[-25,-3],[-25,Z1],[21,Z0],[21,-3],[21,Z1],[5,Z0]]){ caja(0.6,10,0.6,M('#9aa1a8',{metalness:.4}),x,5,z); caja(0.66,1.6,0.66,new THREE.MeshStandardMaterial({map:rayas}),x,0.8,z); }
+  const gA=new THREE.CylinderGeometry(R,R,D+1,48,1,true,Math.PI-A,2*A); gA.rotateX(Math.PI/2);
+  const arco=new THREE.Mesh(gA,M('#dfe3e6',{side:THREE.DoubleSide,roughness:.5,metalness:.35,transparent:true,opacity:.5})); arco.position.set(XC,yA,-3); sc.add(arco);
+  for(const z of [Z0,-3,Z1]){ const g=new THREE.CylinderGeometry(R+0.05,R+0.05,0.4,48,1,true,Math.PI-A,2*A); g.rotateX(Math.PI/2); const v=new THREE.Mesh(g,M('#8d949b',{side:THREE.DoubleSide,metalness:.5})); v.position.set(XC,yA,z); sc.add(v); }
+  for(const x of [-14,0,14]) for(const z of [-14,-3,8]){ const l=new THREE.Mesh(new THREE.BoxGeometry(5,0.1,0.5),new THREE.MeshBasicMaterial({color:'#ffffff'})); l.position.set(XC+x,yA+Math.sqrt(R*R-x*x)-0.4,z); sc.add(l); }
+  caja(W,3,0.4,M('#cdbb9f'),XC,1.5,Z0-0.3); caja(W,6,0.3,M('#d9dde0',{metalness:.3}),XC,6,Z0-0.4); caja(0.4,3,D,M('#cdbb9f'),21.3,1.5,-3);
+  // almacén encima de las bahías de tractos, y el montacargas
+  for(let i=0;i<3;i++){ const x=8+i*5.2, z=-17.6;
+    for(const dx of [-2,2]) for(const dz of [-1,1]) caja(0.15,7,0.15,M('#c4432b'),x+dx,3.5,z+dz);
+    for(const y of [0.2,2.4,4.6,6.8]){ caja(4.1,0.12,2.2,M('#c4432b'),x,y,z); for(let k=0;k<3;k++) if((i+k+y*3)%4>0.6) caja(1.1,1.3,1.6,M(['#c9a26a','#b88d55','#d6b47e'][k]),x-1.3+k*1.3,y+0.75,z); } }
+  const mc=new THREE.Group(); caja(1.3,1,2.2,M('#f2c200'),0,0.9,0,mc); caja(1.2,1.4,0.1,M('#222'),0,2.2,-0.4,mc); caja(0.1,2.6,0.1,M('#333'),-0.4,1.4,-1.15,mc); caja(0.1,2.6,0.1,M('#333'),0.4,1.4,-1.15,mc);
+  mc.position.set(17,0,-9); mc.rotation.y=0.6; sc.add(mc);
+  plano(20,2.5,new THREE.MeshBasicMaterial({map:letrero('PATIO DE MANIOBRA',64,1024,128),transparent:true,opacity:.75}),-9,0.05,6);
+  plano(7,1.75,new THREE.MeshBasicMaterial({map:letrero('ALMACÉN',64,512,128),transparent:true}),12.8,0.05,-13.5);
+  // bahías: se arman en coordenadas propias (entrada en +z) y luego se giran
+  T3.b=T3_BAHIAS.map(([id,tipo,x,z,w,d,rot])=>{
+    const G=new THREE.Group(); G.position.set(x,0,z); G.rotation.y=rot; sc.add(G);
+    const mat=new THREE.MeshStandardMaterial({color:'#d4d7da',transparent:true,opacity:.85}), p=plano(w,d,mat,0,0.03,0,G);
+    for(const [dx,dz,bw,bd] of [[-w/2,0,0.15,d],[w/2,0,0.15,d],[0,-d/2,w,0.15]]) plano(bw,bd,new THREE.MeshBasicMaterial({color:'#f2b705'}),dx,0.04,dz,G);
+    const t=rayas.clone(); t.needsUpdate=true; t.repeat.set(w/1.2,1); plano(w,0.9,new THREE.MeshStandardMaterial({map:t}),0,0.045,d/2-0.45,G);
+    plano(2.4,2.4,new THREE.MeshBasicMaterial({map:textura((g,cw,ch)=>{ g.fillStyle='#16171a'; g.font='bold 150px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(id,cw/2,ch/2+6); }),transparent:true}),0,0.05,d/2-2.2,G);
+    const b={id,tipo,x,z,w,d,rot,mat,piso:p}; p.userData.bahia=b; return b; });
+  // modelos de unidades
+  const rueda=new THREE.CylinderGeometry(0.52,0.52,0.38,18); rueda.rotateZ(Math.PI/2);
+  const matR=M('#1d1e21'), matV=new THREE.MeshStandardMaterial({color:'#2a3440',roughness:.2,metalness:.6});
+  const ruedas=(g,zs,an)=>{ for(const z of zs) for(const s of [-1,1]){ const w=new THREE.Mesh(rueda,matR); w.position.set(s*an/2,0.52,z); w.castShadow=true; g.add(w); } };
+  T3.modelo=u=>{ const g=new THREE.Group();
+    if(u.t==='T'&&u.sub==='Camión'){ caja(1.2,0.5,8,M('#2b2d31'),0,0.95,0,g); caja(2.4,2.5,2.2,M('#f4f4f2'),0,2.5,3.1,g); caja(2.42,1,0.1,matV,0,3,4.22,g); caja(2.5,2.9,5.8,M('#c9ced3'),0,2.75,-0.9,g); ruedas(g,[3,-2.4],2.3); }
+    else if(u.t==='T'){ caja(1.2,0.5,7,M('#2b2d31'),0,0.95,0.2,g); caja(2.5,2.6,2.4,M('#f4f4f2'),0,2.55,2.4,g); caja(2.52,1.1,0.1,matV,0,3.1,3.62,g);
+      caja(2.3,0.5,0.15,M('#9aa0a6',{metalness:.7}),0,1.4,3.62,g); caja(1.4,0.2,1.4,M('#3a3c40'),0,1.3,-2.3,g); ruedas(g,[2.6,-1.3,-2.7],2.3); }
+    else { const L=13.5, cort=/cortin/i.test(u.sub), frio=/refri/i.test(u.sub);
+      caja(2.6,3.2,L,M(cort?'#2453a6':frio?'#f1f2f0':'#c9ced3'),0,2.75,0,g);
+      if(cort){ caja(2.64,0.25,L,M('#1a3a78'),0,4.3,0,g); caja(2.64,0.25,L,M('#1a3a78'),0,1.2,0,g); }
+      if(frio) caja(2,1.4,0.5,M('#d8dadc'),0,3.6,L/2+0.25,g);
+      caja(2.4,0.3,L-1,M('#2b2d31'),0,0.95,0,g); caja(0.15,1,0.15,M('#555'),-0.9,0.6,L/2-3,g); caja(0.15,1,0.15,M('#555'),0.9,0.6,L/2-3,g);
+      ruedas(g,[-L/2+1.2,-L/2+2.5,-L/2+3.8],2.4); }
+    const et=textura((c,w,h)=>{ c.fillStyle=t3Color(t3Horas(u.desde)); c.beginPath(); if(c.roundRect) c.roundRect(6,10,w-12,h-20,22); else c.rect(6,10,w-12,h-20); c.fill();
+      c.fillStyle='#fff'; c.font='bold 64px Arial, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(u.placa,w/2,h/2+2); },420,120);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:et,depthTest:false})); s.scale.set(4.2,1.2,1); s.renderOrder=9; s.position.set(0,u.t==='T'?5.2:5.6,0); g.add(s);
+    g.traverse(o=>{ if(o.isMesh||o.isSprite) o.userData.u=u.placa; }); return g; };
+  T3.gu=new THREE.Group(); sc.add(T3.gu);
+  // tocar: unidad o bahía (si el dedo no se movió)
+  const ray=new THREE.Raycaster(), ptr=new THREE.Vector2(); let abajo=null;
+  r.domElement.addEventListener('pointerdown',e=>{ abajo=[e.clientX,e.clientY]; if(ctl.autoRotate){ ctl.autoRotate=false; t3Marcar('general'); } });
+  r.domElement.addEventListener('pointerup',e=>{ if(!abajo||Math.hypot(e.clientX-abajo[0],e.clientY-abajo[1])>6) return;
+    const q=r.domElement.getBoundingClientRect(); ptr.set(((e.clientX-q.left)/q.width)*2-1,-((e.clientY-q.top)/q.height)*2+1); ray.setFromCamera(ptr,cam);
+    const hu=ray.intersectObjects(T3.gu.children,true).find(h=>h.object.userData.u);
+    if(hu&&!T3.mover){ t3Elegir(hu.object.userData.u); return; }
+    const hb=ray.intersectObjects(T3.b.map(b=>b.piso)).find(h=>h.object.userData.bahia); if(hb) t3TocarBahia(hb.object.userData.bahia.id); });
+  T3.vistas={general:[new THREE.Vector3(-34,30,46),new THREE.Vector3(0,0,-4)], arriba:[new THREE.Vector3(-1.9,78,6),new THREE.Vector3(-2,0,-3)]};
+  cam.position.copy(T3.vistas.general[0]); ctl.target.copy(T3.vistas.general[1]);
+  if(box.clientWidth/Math.max(1,box.clientHeight)<1.3) cam.position.sub(ctl.target).multiplyScalar(1.5).add(ctl.target);
+  const tam=()=>{ const w=box.clientWidth, h=box.clientHeight; if(!w||!h) return; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); };
+  new ResizeObserver(tam).observe(box); tam();
+  const reducido=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  T3.loop=()=>{ if(T3.vuelo){ const v=T3.vuelo; v.k=Math.min(1,v.k+(reducido?1:0.04)); const e=1-Math.pow(1-v.k,3);
+      cam.position.lerpVectors(v.p0,v.p1,e); ctl.target.lerpVectors(v.t0,v.t1,e); if(v.k>=1) T3.vuelo=null; }
+    ctl.update(); r.render(sc,cam); };
+  Object.assign(T3,{r,sc,cam,ctl,tam});
+}
+function t3Volar(p,t){ T3.vuelo={p0:T3.cam.position.clone(),t0:T3.ctl.target.clone(),p1:p,t1:t,k:0}; }
+function t3Marcar(k){ document.querySelectorAll('[data-t3v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t3v===k)); }
+function t3Vista(k){ if(!T3.listo) return;
+  if(k==='gira'){ T3.ctl.autoRotate=!T3.ctl.autoRotate; T3.ctl.autoRotateSpeed=0.8; t3Marcar(T3.ctl.autoRotate?'gira':'general'); return; }
+  T3.ctl.autoRotate=false; t3Marcar(k); const [p,t]=T3.vistas[k].map(v=>v.clone());
+  if(T3.cam.aspect<1.3){ const f=1.3/T3.cam.aspect; p.sub(t).multiplyScalar(Math.min(f,2.4)).add(t); }   // celular: más lejos para que entre todo
+  t3Volar(p,t); }
+const t3Msg = t => { $('t3Msg').textContent=t; };
+async function t3Pintar(adentro){
+  T3.u=t3Unidades(adentro);
+  if(T3.sel&&!T3.u.some(u=>u.placa===T3.sel)){ T3.sel=null; T3.mover=false; }
+  t3Panel();
+  if(!(await t3Cargar())) return;
+  if($('t3d').hidden||S.tab!=='tal') return;
+  T3.tam(); T3.r.setAnimationLoop(T3.loop);
+  // las unidades se vuelven a armar solo si algo cambió (placa, bahía, tipo o color del tiempo)
+  const firma=T3.u.map(u=>[u.placa,u.bahia,u.t,u.sub,t3Color(t3Horas(u.desde))].join('|')).join(';');
+  if(firma!==T3.firma){ T3.firma=firma; T3.gu.clear(); let i=0;
+    for(const u of T3.u){ const g=T3.modelo(u), b=T3.b.find(x=>x.id===u.bahia);
+      if(b){ g.position.set(b.x,0,b.z); g.rotation.y=b.rot; }          // de retroceso: la trompa mira al patio
+      else { g.position.set(-21+5*i,0,u.t==='C'?7:9); g.rotation.y=Math.PI; i++; }   // sin bahía: espera en el patio
+      T3.gu.add(g); } }
+  t3Resaltar();
+}
+function t3Resaltar(){ if(!T3.listo) return; const s=T3.u.find(u=>u.placa===T3.sel);
+  for(const b of T3.b){ const o=T3.u.find(u=>u.bahia===b.id);
+    b.mat.color.set(T3.bah===b.id?'#f6d76a':T3.mover&&s&&b.tipo===s.t&&!o?'#a9e3c8':o?'#d4d7da':'#c9e9da'); } }
+function t3Elegir(placa){ const u=T3.u.find(x=>x.placa===placa); if(!u) return; T3.sel=placa; T3.bah=u.bahia||null; T3.mover=false; t3Panel(); t3Resaltar(); }
+async function t3TocarBahia(id){
+  const b=T3_BAHIAS.find(x=>x[0]===id); if(!b) return; const tipo=b[1], o=T3.u.find(u=>u.bahia===id), s=T3.u.find(u=>u.placa===T3.sel);
+  if(T3.mover&&s){
+    if(tipo!==s.t) return t3Msg(`La bahía ${id} es para ${tipo==='T'?'tractos y camiones':'carretas y furgones'}.`);
+    if(o&&o!==s) return t3Msg(`La bahía ${id} está ocupada por ${o.placa}.`);
+    return t3Guardar(s,id);
+  }
+  if(o) t3Elegir(o.placa); else { T3.sel=null; T3.bah=id; T3.mover=false; t3Panel(); t3Resaltar(); }
+}
+async function t3Guardar(u,bahia){
+  if(!u.id) return t3Msg(`${u.placa} entró a la antigua (sin hora de ingreso): márcale «Editar» en la lista y vuelve.`);
+  t3Msg('Guardando…');
+  const {error}=await sb.rpc('asignar_bahia',{p_id:u.id, p_bahia:bahia||''});
+  if(error){ const m=String(error.message||''); T3.mover=false;
+    t3Msg(m.includes('BAHIA_OCUPADA')?`La bahía ${bahia} ya está ocupada por ${m.split('BAHIA_OCUPADA:')[1]||'otra unidad'}.`:
+      m.includes('NO_AUTORIZADO')?'Solo un administrador ubica las unidades.':m.includes('YA_SALIO')?`${u.placa} ya salió del taller.`:
+      /asignar_bahia|PGRST202|function/i.test(m)?'Falta activar las bahías en la nube (paso 29).':'No se pudo guardar: '+m);
+    t3Panel(); return; }
+  T3.mover=false; T3.bah=bahia||null; t3Msg(bahia?`${u.placa} quedó en la bahía ${bahia}.`:`${u.placa} quedó sin bahía (espera en el patio).`);
+  toast(bahia?`✅ ${u.placa} → bahía ${bahia}`:`${u.placa} sin bahía`); cargarTaller();
+}
+function t3Accion(a){
+  const u=T3.u.find(x=>x.placa===T3.sel);
+  if(a==='cerrar'){ T3.sel=null; T3.bah=null; T3.mover=false; t3Panel(); t3Resaltar(); return; }
+  if(!u) return;
+  if(a==='mover'){ T3.mover=!T3.mover; t3Msg(T3.mover?`Toca una bahía libre de ${u.t==='T'?'tractos':'carretas'} (en el 3D o en la lista) para ${u.placa}.`:'Movimiento cancelado.'); t3Panel(); t3Resaltar(); }
+  else if(a==='quitar') t3Guardar(u,'');
+  else if(a==='ver'&&T3.listo){ const g=T3.gu.children.find(x=>x.userData&&x.children[0]&&x.children[0].userData.u===u.placa)||T3.gu.children.find(x=>{ let ok=false; x.traverse(o=>{ if(o.userData.u===u.placa) ok=true; }); return ok; });
+    if(g){ T3.ctl.autoRotate=false; t3Volar(new THREE.Vector3(g.position.x-18,15,g.position.z+24),g.position.clone()); } }
+}
+function t3Panel(){
+  const U=T3.u, ocT=U.filter(u=>u.bahia&&u.bahia[0]==='T').length, ocC=U.filter(u=>u.bahia&&u.bahia[0]==='C').length, sin=U.filter(u=>!u.bahia);
+  const mx=U.length?Math.max(...U.map(u=>t3Horas(u.desde))):0, s=U.find(u=>u.placa===T3.sel), bb=!s&&T3.bah?T3_BAHIAS.find(x=>x[0]===T3.bah):null;
+  let h=`<div class="t3-kp"><div><b>${ocT}/4</b><span>bahías de tractos y camiones</span></div><div><b>${ocC}/4</b><span>bahías de carretas y furgones</span></div>
+    <div><b>${U.length}</b><span>unidades en el taller</span></div><div><b>${U.length?t3Dur(mx):'—'}</b><span>la que más lleva</span></div></div>`;
+  if(s) h+=`<div class="t3-det"><h3>${esc(s.placa)}</h3><p class="sub">${esc(s.sub)}${s.motivo?' · '+esc(s.motivo):''}</p>
+    <p>${s.bahia?`<b>Bahía ${esc(s.bahia)}</b>`:'<b>Sin bahía</b> (espera en el patio)'} · entró ${esc(hora(s.desde))} · lleva <b style="color:${t3Color(t3Horas(s.desde))}">${t3Dur(t3Horas(s.desde))}</b></p>
+    ${s.quien?`<p class="sub">La metió ${esc(s.quien)}${s.por?` · ubicada por ${esc(s.por)}`:''}</p>`:''}${s.nota?`<p>📝 ${esc(s.nota)}</p>`:''}
+    ${s.ords.length?`<p>Órdenes abiertas:</p>${s.ords.map(o=>`<button class="btn sm" data-ir="${esc(o.id)}">${esc(o.id)}${o.esp?' · '+esc(o.esp):''} · ${o.n} pendiente(s)</button>`).join('')}`:'<p class="sub">Sin orden abierta</p>'}
+    <div class="bts"><button class="btn primary" data-t3a="mover">${T3.mover?'Toca la bahía nueva… (cancelar)':s.bahia?'Mover a otra bahía':'Ubicar en una bahía'}</button>
+      ${s.bahia?'<button class="btn" data-t3a="quitar">Quitar de la bahía</button>':''}<button class="btn" data-t3a="ver">Acercar</button>
+      <button class="btn" data-tsal="${esc(s.placa)}">✅ Salió</button><button class="btn" data-t3a="cerrar">Cerrar</button></div></div>`;
+  else if(bb) h+=`<div class="t3-det"><h3>Bahía ${esc(bb[0])}</h3><p class="sub">${bb[1]==='T'?'Para tractos y camiones':'Para carretas y furgones'}</p><p class="t3-libre">Libre</p>
+    ${sin.filter(u=>u.t===bb[1]).length?`<p class="sub">Toca una unidad sin bahía para ubicarla.</p>`:''}<div class="bts"><button class="btn" data-t3a="cerrar">Cerrar</button></div></div>`;
+  if(sin.length) h+=`<h2 class="sec">Sin bahía (${sin.length})</h2>`+sin.map(u=>`<button class="t3-bah" data-t3u="${esc(u.placa)}" aria-pressed="${T3.sel===u.placa}"><span class="id" style="background:#7a828c">—</span>
+    <span><b>${esc(u.placa)}</b><small>${esc(u.sub)}${u.motivo?' · '+esc(u.motivo):''}</small></span><b style="color:${t3Color(t3Horas(u.desde))}">${t3Dur(t3Horas(u.desde))}</b></button>`).join('');
+  h+=`<h2 class="sec">Bahías</h2>`+T3_BAHIAS.map(([id,tipo])=>{ const o=U.find(u=>u.bahia===id), dest=T3.mover&&s&&tipo===s.t&&!o;
+    return `<button class="t3-bah${dest?' dest':''}" data-t3b="${id}" aria-pressed="${T3.bah===id}"><span class="id" style="background:${tipo==='T'?'#1b1d22':'#2453a6'}">${id}</span>
+      <span>${o?`<b>${esc(o.placa)}</b><small>${esc(o.sub)}${o.motivo?' · '+esc(o.motivo):''}</small>`:`<span class="t3-libre">Libre</span><small>${tipo==='T'?'Tracto / camión':'Carreta / furgón'}</small>`}</span>
+      <span>${o?`<b style="color:${t3Color(t3Horas(o.desde))}">${t3Dur(t3Horas(o.desde))}</b>`:''}</span></button>`; }).join('');
+  h+=`<button class="btn primary tal-entra" data-tent="1">🔧 Entró una unidad</button>`;
+  $('t3Pan').innerHTML=h;
+}
+// ---------- 2.97 · Indicadores del taller (solo administradores) ----------
+function indicadoresHTML(adentro){
+  const ya=Date.now(), d30=ya-30*86400000, nom=id=>S.tec[id]||'Sin nombre', cuenta={}, aux={}, sem={};
+  const lunes=t=>{ const d=new Date(t); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d.getTime(); };
+  const l0=lunes(ya); for(let i=5;i>=0;i--) sem[l0-i*7*86400000]=0;
+  const suma=(o,k)=>{ o[k]=(o[k]||0)+1; };
+  let hechos=0;
+  for(const t of S.trab) if(t.estado==='HECHO'&&t.cerrado_en){ const c=new Date(t.cerrado_en).getTime(); if(c>=d30){ hechos++; suma(cuenta,nom(t.cerrado_por)); } const l=lunes(c); if(l in sem) sem[l]++; }
+  for(const r of S.reg){ const f=new Date(String(r.fecha).slice(0,10)+'T12:00:00').getTime(), quien=r.atendio||nom(r.creado_por);
+    if(r.tipo==='REALIZADO'){ if(f>=d30){ hechos++; suma(cuenta,quien); } const l=lunes(f); if(l in sem) sem[l]++; }
+    else if(r.tipo==='AUXILIO'&&r.estado!=='CANCELADO'&&f>=d30) suma(aux,r.atendio||'Sin asignar'); }
+  const sal=(S.mov||[]).filter(m=>m.salio_en&&new Date(m.salio_en).getTime()<=ya&&new Date(m.salio_en).getTime()>=d30);
+  const prom=sal.length?sal.reduce((a,m)=>a+(new Date(m.salio_en)-new Date(m.entro_en))/3600000,0)/sal.length:0;
+  const prev=(S.prev||[]).filter(p=>p.estado==='VALIDADO'&&new Date(String(p.fecha).slice(0,10)+'T12:00:00').getTime()>=d30);
+  const abiertas=S.ord.filter(o=>!CERRADAS.includes(o.estado)).length, nAux=Object.values(aux).reduce((a,b)=>a+b,0), dp=disponibilidad(adentro);
+  const barras=o=>{ const arr=Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,8), mx=Math.max(1,...arr.map(x=>x[1]));
+    return arr.length?arr.map(([n,c])=>`<div class="t3-row"><span>${esc(n)}</span><i style="width:${(100*c/mx).toFixed(0)}%"></i><b>${c}</b></div>`).join(''):'<p class="sub">Sin datos en estos 30 días.</p>'; };
+  const sv=Object.entries(sem), ms=Math.max(1,...sv.map(x=>x[1]));
+  return `<div class="t3-ind">
+    <div class="card"><h3>Trabajos hechos · 30 días</h3><div class="t3-big">${hechos}<small>cerrados en órdenes y registrados</small></div></div>
+    <div class="card"><h3>Auxilios · 30 días</h3><div class="t3-big">${nAux}<small>atendidos o en curso</small></div></div>
+    <div class="card"><h3>Tiempo en taller · 30 días</h3><div class="t3-big">${sal.length?t3Dur(prom):'—'}<small>promedio de ${sal.length} salida(s)</small></div></div>
+    <div class="card"><h3>Ahora</h3><div class="t3-big">${adentro.length}<small>en taller${dp?` · disponibilidad ${dp.pct.toLocaleString('es-PE')} %`:''} · ${abiertas} órdenes abiertas</small></div></div>
+    <div class="card"><h3>Trabajos por técnico · 30 días</h3>${barras(cuenta)}</div>
+    <div class="card"><h3>Auxilios por técnico · 30 días</h3>${barras(aux)}</div>
+    <div class="card"><h3>Preventivos · 30 días</h3><div class="t3-big">${prev.length}<small>cambios de aceite validados</small></div>${barras(Object.fromEntries(Object.entries(prev.reduce((o,p)=>(suma(o,p.creado_por_nombre||'Sin nombre'),o),{}))))}</div>
+    <div class="card" style="grid-column:1/-1"><h3>Trabajos hechos por semana</h3><div class="t3-cols">${sv.map(([l,c])=>`<div><b>${c}</b><i style="height:${(100*c/ms).toFixed(0)}%"></i>${new Date(+l).toLocaleDateString('es-PE',{day:'2-digit',month:'short'})}</div>`).join('')}</div></div>
+  </div><p class="sub" style="margin-top:10px">Se calcula en vivo con lo que hay en la nube (trabajos cerrados en el celular, registros, auxilios y entradas al taller).</p>`;
+}
 sb.auth.onAuthStateChange(ev=>{ if(ev==='SIGNED_OUT') location.reload(); });
 arrancar();
 </script>
