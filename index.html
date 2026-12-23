@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/jVtyBnaJElqBrGjAMEc6TsqDuHzIOf8sFM+abaP82A=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p46PD/HGOr5yRp0LWHAKJ7irhSOtaAYLqk+WDlq8GzY=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -3171,6 +3171,14 @@ const T3={sel:null, bah:null, mover:false, u:[], firma:''};
 const t3Horas = d => (Date.now()-new Date(d))/3600000;
 const t3Dur = h => h<48?`${Math.max(0,Math.round(h))} h`:`${Math.floor(h/24)} d ${Math.round(h%24)} h`;
 const t3Color = h => h>=72?'#d7191c':h>=24?'#d98200':'#1f8a70';
+// «Scania verde», «Cortinero azul», «Bombona»… para el detalle
+function t3Nombre(as,sub){
+  const [k,c,c2,x]=as.split('|'), M={m2:'Freightliner M2',columbia:'Freightliner Columbia',kenworth:'Kenworth T800',n10:'Volvo N10',scania:'Scania',faw:'FAW',shacman:'Shacman X3000',volvo:'Volvo',volvoviejo:'Volvo'};
+  const col={'#0f7f4f':'verde','#8b8e92':'plomo','#7f9fd0':'celeste','#b3262b':'rojo','#2360b0':'azul','#e9e7e0':'blanco','#b3222c':'rojo','#f2f3f1':'blanco'}[c]||'';
+  if(M[k]) return `Tracto ${M[k]} ${col}`.trim();
+  if(k==='cam') return `Camión ${x==='frio'?'refrigerado':'seco'}`;
+  return k==='cort'?`Cortinero ${col}`.trim():k==='refri'?'Furgón refrigerado':k==='seco'?'Furgón seco':k==='bombona'?'Bombona':k==='cisterna'?'Cisterna':k==='paletero'?'Paletero':sub;
+}
 function t3Unidades(adentro){
   const porId=Object.fromEntries((S.mov||[]).map(m=>[String(m.id),m])), fl=Object.fromEntries((S.flotaU||[]).map(u=>[u.p,u])), usadas={};
   return adentro.map(a=>{
@@ -3179,7 +3187,9 @@ function t3Unidades(adentro){
     const sub=t==='T'?(/cami/i.test(st)?'Camión':'Tracto'):(st?st[0].toUpperCase()+st.slice(1).toLowerCase():'Carreta');
     const ords=S.ord.filter(o=>o.placa===a.placa&&!CERRADAS.includes(o.estado)).map(o=>({id:o.id, esp:o.especialidad||'',
       n:S.trab.filter(x=>x.orden_id===o.id&&x.estado==='PENDIENTE').length}));
-    return {...a, t, sub, bahia:b, ords, por:(m&&m.bahia_nombre)||'', nueva:!!(m&&f.ti&&!m.bahia&&!m.bahia_en)};
+    // 2.98: cómo se dibuja (viene de la PC); si la PC aún no lo publicó, uno genérico de su tipo
+    const as=f.as||(t==='C'?(/cortin/i.test(st)?'cort|#2360b0|#23369c|2':/refri/i.test(st)?'refri|#f2f3f1||2':'seco|#f2f3f1||2'):sub==='Camión'?'cam|hino||frio':'scania|#f2f3f1||2');
+    return {...a, t, sub, as, nom:t3Nombre(as,sub), bahia:b, ords, por:(m&&m.bahia_nombre)||'', nueva:!!(m&&f.ti&&!m.bahia&&!m.bahia_en)};
   }).map((u,_,todas)=>{ if(u.bahia) return u; const k=todas.filter(x=>!x.bahia).indexOf(u); return {...u, extra:k<T3_EXTRA.length?T3_EXTRA[k][0]:''}; });
 }
 function t3Parar(){ if(T3.r) T3.r.setAnimationLoop(null); }
@@ -3213,7 +3223,7 @@ function t3Escena(){
   const W=46, XC=-2, D=34, Z0=-20, Z1=14, R=45, A=Math.asin((W/2+0.6)/R), yA=10-R*Math.cos(A);
   for(const [x,z] of [[-25,Z0],[-25,-3],[-25,Z1],[21,Z0],[21,-3],[21,Z1],[5,Z0]]){ caja(0.6,10,0.6,M('#9aa1a8',{metalness:.4}),x,5,z); caja(0.66,1.6,0.66,new THREE.MeshStandardMaterial({map:rayas}),x,0.8,z); }
   const gA=new THREE.CylinderGeometry(R,R,D+1,48,1,true,Math.PI-A,2*A); gA.rotateX(Math.PI/2);
-  const arco=new THREE.Mesh(gA,M('#dfe3e6',{side:THREE.DoubleSide,roughness:.5,metalness:.35,transparent:true,opacity:.5})); arco.position.set(XC,yA,-3); sc.add(arco);
+  const arco=new THREE.Mesh(gA,M('#dfe3e6',{side:THREE.DoubleSide,roughness:.5,metalness:.1,transparent:true,opacity:.2,depthWrite:false})); arco.position.set(XC,yA,-3); sc.add(arco);
   for(const z of [Z0,-3,Z1]){ const g=new THREE.CylinderGeometry(R+0.05,R+0.05,0.4,48,1,true,Math.PI-A,2*A); g.rotateX(Math.PI/2); const v=new THREE.Mesh(g,M('#8d949b',{side:THREE.DoubleSide,metalness:.5})); v.position.set(XC,yA,z); sc.add(v); }
   for(const x of [-14,0,14]) for(const z of [-14,-3,8]){ const l=new THREE.Mesh(new THREE.BoxGeometry(5,0.1,0.5),new THREE.MeshBasicMaterial({color:'#ffffff'})); l.position.set(XC+x,yA+Math.sqrt(R*R-x*x)-0.4,z); sc.add(l); }
   caja(W,3,0.4,M('#cdbb9f'),XC,1.5,Z0-0.3); caja(W,6,0.3,M('#d9dde0',{metalness:.3}),XC,6,Z0-0.4); caja(0.4,3,D,M('#cdbb9f'),21.3,1.5,-3);
@@ -3233,23 +3243,123 @@ function t3Escena(){
     if(!ex){ const t=rayas.clone(); t.needsUpdate=true; t.repeat.set(w/1.2,1); plano(w,0.9,new THREE.MeshStandardMaterial({map:t}),0,0.045,d/2-0.45,G); }
     plano(2.4,2.4,new THREE.MeshBasicMaterial({map:textura((g,cw,ch)=>{ g.fillStyle='#16171a'; g.font='bold 150px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(id,cw/2,ch/2+6); }),transparent:true}),0,0.05,d/2-2.2,G);
     const b={id,tipo,x,z,w,d,rot,mat,piso:p}; p.userData.bahia=b; return b; });
-  // modelos de unidades
-  const rueda=new THREE.CylinderGeometry(0.52,0.52,0.38,18); rueda.rotateZ(Math.PI/2);
-  const matR=M('#1d1e21'), matV=new THREE.MeshStandardMaterial({color:'#2a3440',roughness:.2,metalness:.6});
-  const ruedas=(g,zs,an)=>{ for(const z of zs) for(const s of [-1,1]){ const w=new THREE.Mesh(rueda,matR); w.position.set(s*an/2,0.52,z); w.castShadow=true; g.add(w); } };
-  T3.modelo=u=>{ const g=new THREE.Group();
-    if(u.t==='T'&&u.sub==='Camión'){ caja(1.2,0.5,8,M('#2b2d31'),0,0.95,0,g); caja(2.4,2.5,2.2,M('#f4f4f2'),0,2.5,3.1,g); caja(2.42,1,0.1,matV,0,3,4.22,g); caja(2.5,2.9,5.8,M('#c9ced3'),0,2.75,-0.9,g); ruedas(g,[3,-2.4],2.3); }
-    else if(u.t==='T'){ caja(1.2,0.5,7,M('#2b2d31'),0,0.95,0.2,g); caja(2.5,2.6,2.4,M('#f4f4f2'),0,2.55,2.4,g); caja(2.52,1.1,0.1,matV,0,3.1,3.62,g);
-      caja(2.3,0.5,0.15,M('#9aa0a6',{metalness:.7}),0,1.4,3.62,g); caja(1.4,0.2,1.4,M('#3a3c40'),0,1.3,-2.3,g); ruedas(g,[2.6,-1.3,-2.7],2.3); }
-    else { const L=13.5, cort=/cortin/i.test(u.sub), frio=/refri/i.test(u.sub);
-      caja(2.6,3.2,L,M(cort?'#2453a6':frio?'#f1f2f0':'#c9ced3'),0,2.75,0,g);
-      if(cort){ caja(2.64,0.25,L,M('#1a3a78'),0,4.3,0,g); caja(2.64,0.25,L,M('#1a3a78'),0,1.2,0,g); }
-      if(frio) caja(2,1.4,0.5,M('#d8dadc'),0,3.6,L/2+0.25,g);
-      caja(2.4,0.3,L-1,M('#2b2d31'),0,0.95,0,g); caja(0.15,1,0.15,M('#555'),-0.9,0.6,L/2-3,g); caja(0.15,1,0.15,M('#555'),0.9,0.6,L/2-3,g);
-      ruedas(g,[-L/2+1.2,-L/2+2.5,-L/2+3.8],2.4); }
+  // 2.98: modelos según el tipo real de cada unidad. El aspecto llega de la PC («as»: modelo|color|segundo|ejes),
+  // sacado de las fotos de checklist y del maestro. Formas sencillas, para que corra fluido en el celular.
+  const negro=M('#1c1d20'), gris=M('#2b2d31'), cromo=M('#d3d7db',{metalness:.12,roughness:.3}), acero=M('#a5abb1',{metalness:.12,roughness:.4}),
+    faro=M('#fdf6d8',{emissive:'#6b6240'}), ambar=M('#f39a1c'), rojoL=M('#c4161c'), aro=M('#cfd3d6',{metalness:.1,roughness:.4});
+  const rueda=new THREE.CylinderGeometry(0.52,0.52,0.34,20); rueda.rotateZ(Math.PI/2);
+  const aroG=new THREE.CylinderGeometry(0.29,0.29,0.36,14); aroG.rotateZ(Math.PI/2);
+  const vidrio=new THREE.MeshStandardMaterial({color:'#22313f',roughness:.15,metalness:.1});
+  const cil=(r1,r2,l,mat,x,y,z,g,eje='z')=>{ const c=new THREE.CylinderGeometry(r1,r2,l,22); if(eje==='z') c.rotateX(Math.PI/2); else if(eje==='x') c.rotateZ(Math.PI/2);
+    const m=new THREE.Mesh(c,mat); m.position.set(x,y,z); m.castShadow=true; g.add(m); return m; };
+  // ruedas: zs de adelante (simples) y de atrás (dobles)
+  const llantas=(g,del,atr,an,e=1)=>{ const una=(x,z)=>{ const w=new THREE.Mesh(rueda,negro), a=new THREE.Mesh(aroG,aro); w.scale.setScalar(e); a.scale.setScalar(e); w.position.set(x,0.52*e,z); a.position.copy(w.position); w.castShadow=true; g.add(w,a); };
+    for(const s of [-1,1]){ del.forEach(z=>una(s*an/2,z)); atr.forEach(z=>{ una(s*an/2,z); una(s*(an/2-0.38*e),z); }); } };
+  // cuerpo con perfil lateral [z,y] y ancho w (cantos suavizados)
+  const perfil=(pts,w,mat,g,b=0.07)=>{ const s=new THREE.Shape(); pts.forEach(([z,y],i)=>i?s.lineTo(z,y):s.moveTo(z,y));
+    const k=new THREE.ExtrudeGeometry(s,{depth:w-2*b,bevelEnabled:b>0,bevelSize:b,bevelThickness:b,bevelSegments:2,curveSegments:4}); k.rotateY(-Math.PI/2); k.translate((w-2*b)/2,0,0);
+    const m=new THREE.Mesh(k,mat); m.castShadow=m.receiveShadow=true; g.add(m); return m; };
+  const espejos=(g,x,y,z)=>{ for(const s of [-1,1]){ caja(0.3,0.05,0.05,negro,s*(x+0.12),y+0.2,z,g); caja(0.12,0.62,0.24,negro,s*(x+0.28),y,z,g); } };
+  // tracto o camión: chasis, tanques y quinta rueda
+  const chasis=(g,z0,z1)=>{ for(const s of [-1,1]) caja(0.16,0.3,z1-z0,gris,s*0.42,0.92,(z0+z1)/2,g); };
+  const trasera=(g,ejes,z)=>{ caja(1.1,0.12,1.2,gris,0,1.2,z,g); cil(0.5,0.5,0.1,acero,0,1.31,z,g,'y');
+    for(const s of [-1,1]){ cil(0.32,0.32,1.3,cromo,s*0.95,0.86,z+2.25,g); caja(0.5,0.05,ejes>1?2.5:1.2,negro,s*0.98,1.16,z,g); } caja(2.2,0.14,0.1,rojoL,0,0.85,z-(ejes>1?1.35:0.8),g); };
+  function cabinaPlana(g,k,c,c2,zf,alto){   // cabina sobre el motor: Scania, FAW, Shacman, Volvo
+    const mat=M(c,{roughness:.45}), seg=c2?M(c2,{roughness:.5}):negro, W=2.5, a=alto;
+    perfil([[zf-2.15,1.05],[zf,1.05],[zf+0.04,2.1],[zf-0.28,a-0.35],[zf-0.5,a],[zf-2.15,a]],W,mat,g,0.1);
+    const viejo=k==='volvoviejo';
+    if(!viejo) perfil([[zf-2.0,a],[zf-0.55,a],[zf-1.05,a+0.5],[zf-2.0,a+0.62]],2.2,mat,g,0.08);      // deflector del techo
+    perfil([[zf+0.13,2.18],[zf-0.13,a-0.44],[zf-0.3,a-0.44],[zf-0.05,2.18]],2.34,vidrio,g,0.03);          // parabrisas
+    caja(2.3,0.08,0.3,viejo?mat:negro,0,a-0.3,zf-0.02,g);                                               // visera
+    for(const s of [-1,1]) caja(0.05,0.68,0.95,vidrio,s*1.26,2.62,zf-0.85,g);
+    // máscara de cada marca
+    if(k==='scania'){ caja(1.7,0.75,0.08,negro,0,1.68,zf+0.1,g); for(let i=0;i<3;i++) caja(1.6,0.07,0.1,mat,0,1.45+i*0.24,zf+0.12,g); caja(2.5,0.5,0.24,c2?seg:M('#3a3c40'),0,0.78,zf-0.02,g); caja(1.1,0.13,0.06,cromo,0,2.14,zf+0.12,g); }
+    else if(k==='faw'){ for(let i=0;i<4;i++) caja(1.75-i*0.12,0.1,0.06,M('#8e9398'),0,1.86-i*0.21,zf+0.11,g); cil(0.17,0.17,0.06,cromo,0,2.06,zf+0.13,g); caja(2.5,0.42,0.26,mat,0,0.78,zf,g); caja(1.4,0.16,0.28,negro,0,0.72,zf+0.02,g); }
+    else if(k==='shacman'){ caja(1.75,1.12,0.08,negro,0,1.62,zf+0.1,g); cil(0.2,0.2,0.07,M('#d8a93c',{roughness:.3}),0,1.78,zf+0.16,g); caja(1.75,0.07,0.1,ambar,0,1.4,zf+0.12,g); caja(1.6,0.05,0.1,acero,0,1.22,zf+0.12,g); caja(2.5,0.42,0.26,M('#33353a'),0,0.78,zf,g); }
+    else { caja(viejo?2.0:1.6,viejo?0.62:0.5,0.08,negro,0,1.72,zf+0.1,g); const f=caja(viejo?1.9:1.5,0.06,0.1,cromo,0,1.72,zf+0.12,g); f.rotation.z=0.35; caja(2.5,0.5,0.26,mat,0,0.8,zf,g); }
+    for(const s of [-1,1]){ caja(0.42,0.3,0.12,faro,s*0.98,1.12,zf+0.06,g); caja(0.12,0.3,0.14,ambar,s*1.2,1.12,zf+0.02,g); caja(0.4,0.42,0.5,gris,s*1.08,0.85,zf-1.55,g); }
+    espejos(g,1.25,2.7,zf-0.15); }
+  function cabinaTrompa(g,k,c){             // con trompa: Freightliner M2 y Columbia, Kenworth, Volvo N10
+    const mat=M(c,{roughness:.45}), ken=k==='kenworth', n10=k==='n10', col=k==='columbia', recto=ken||n10;
+    perfil(recto?[[1.5,1.0],[3.75,1.0],[3.78,2.15],[1.5,2.4]]:[[1.5,1.0],[3.7,1.0],[3.85,1.5],[3.55,2.08],[1.5,2.5]],recto?1.5:2.0,mat,g,recto?0.06:0.16); // capó
+    for(const s of [-1,1]) perfil(recto?[[2.1,0.75],[2.3,1.35],[3.75,1.35],[3.85,0.75],[3.35,0.75],[3.1,1.12],[2.6,1.12],[2.35,0.75]]:[[2.0,0.75],[2.15,1.3],[2.6,1.55],[3.6,1.45],[3.85,0.75],[3.38,0.75],[3.12,1.15],[2.6,1.15],[2.35,0.75]],0.5,mat,g,0.05).position.x=s*0.98;
+    perfil([[-0.35,1.05],[1.6,1.05],[1.62,2.4],[1.2,3.3],[0.95,3.42],[-0.35,3.42]],2.35,mat,g,0.1);    // cabina
+    if(col||ken) perfil([[-1.35,1.05],[-0.3,1.05],[-0.3,3.5],[-1.35,3.6]],2.4,mat,g,0.08);               // dormitorio
+    if(col) perfil([[-1.3,3.5],[0.75,3.42],[0.2,3.85],[-1.3,4.05]],2.15,mat,g,0.08);
+    perfil([[1.76,2.46],[1.36,3.24],[1.1,3.24],[1.5,2.46]],2.1,vidrio,g,0.03);
+    if(!col) caja(2.2,0.08,0.4,ken?mat:acero,0,3.42,1.36,g);                                             // visera
+    for(const s of [-1,1]){ caja(0.05,0.62,0.85,vidrio,s*1.19,2.8,0.62,g); caja(0.4,0.1,1.5,acero,s*1.1,0.75,0.6,g); }
+    const zf=recto?3.88:3.98, gw=ken?1.15:n10?1.15:1.25, gh=ken?1.05:n10?0.85:0.62, gy=recto?1.62:1.6;    // máscara
+    caja(gw,gh,0.08,ken?gris:cromo,0,gy,zf,g); if(ken){ for(let i=-3;i<=3;i++) caja(0.04,gh,0.06,cromo,i*0.18,gy,zf+0.05,g); } else for(let i=0;i<4;i++) caja(gw-0.1,0.07,0.06,negro,0,gy-gh/2+0.12+i*(gh-0.2)/3,zf+0.05,g);
+    for(const s of [-1,1]){ const f=cil(0.2,0.2,0.1,faro,s*(recto?0.98:0.96),recto?1.12:1.38,zf-0.06,g); f.scale.set(1.35,0.85,1); caja(0.18,0.1,0.08,rojoL,s*0.96,0.98,zf+0.02,g); }
+    caja(2.45,0.36,0.34,n10?negro:ken||col?mat:acero,0,0.74,zf+0.04,g); for(const s of [-1,1]) cil(0.1,0.1,0.05,ambar,s*0.45,0.76,zf+0.2,g);
+    if(ken||col) for(const s of ken?[-1,1]:[1]) cil(0.09,0.09,2.5,cromo,s*1.05,2.9,-1.5,g,'y');              // escape
+    else cil(0.1,0.1,2.1,cromo,0.9,2.6,-0.55,g,'y');
+    espejos(g,1.2,2.75,1.35); }
+  // costados pintados (cortina con pliegues, furgón remachado, franja TIMCO); se dibujan una sola vez
+  const mts={}; const pintado=(k,dib,w=1024,h=256)=>mts[k]||(mts[k]=new THREE.MeshStandardMaterial({map:textura(dib,w,h),roughness:.75}));
+  const franja=(g,w,h,col,txt)=>{ g.fillStyle=col; g.beginPath(); g.moveTo(w,0); g.lineTo(w*0.62,0); g.bezierCurveTo(w*0.5,h*0.45,w*0.3,h*0.8,w*0.1,h); g.lineTo(w,h); g.fill();
+    if(txt){ g.fillStyle='#fff'; g.font=`bold ${Math.round(h*0.3)}px Arial, sans-serif`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('TIMCO',w*0.76,h*0.5); } };
+  const cortina=c=>pintado('cort'+c,(g,w,h)=>{ g.fillStyle=c; g.fillRect(0,0,w,h);
+    if(c==='#2360b0'){ g.fillStyle='#e6e2d3'; g.beginPath(); g.moveTo(0,h); g.quadraticCurveTo(w*0.02,h*0.35,w*0.2,h*0.42); g.quadraticCurveTo(w*0.14,h*0.75,w*0.2,h); g.fill(); g.fillStyle='#3fb6c6'; g.beginPath(); g.arc(w*0.74,h*0.45,h*0.24,0.4,4.2); g.fill(); }
+    for(let x=0;x<w;x+=22){ const d=g.createLinearGradient(x,0,x+22,0); d.addColorStop(0,'rgba(0,0,0,.22)'); d.addColorStop(.5,'rgba(255,255,255,.14)'); d.addColorStop(1,'rgba(0,0,0,.12)'); g.fillStyle=d; g.fillRect(x,0,22,h); }
+    g.fillStyle='#22252b'; for(let x=16;x<w;x+=44){ g.beginPath(); g.arc(x,h-9,4,0,7); g.fill(); } });
+  const lateral=(c,liv)=>pintado('lat'+c+liv,(g,w,h)=>{ g.fillStyle=c; g.fillRect(0,0,w,h); if(liv==='timco') franja(g,w,h,'#c3202f',true); else if(/^#/.test(liv)){ if(liv==='#4a9fd6'){ g.fillStyle=liv; g.fillRect(0,h*0.72,w,h*0.2); } else franja(g,w,h,liv,true); }
+    g.strokeStyle='rgba(60,70,80,.28)'; g.lineWidth=2; for(let x=0;x<=w;x+=64){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); } g.fillStyle='rgba(40,50,60,.3)'; for(let x=0;x<=w;x+=64) for(let y=8;y<h;y+=18) g.fillRect(x-4,y,3,3); });
+  const puertas=c=>pintado('pta'+c,(g,w,h)=>{ g.fillStyle=c; g.fillRect(0,0,w,h); g.strokeStyle='rgba(20,25,30,.65)'; g.lineWidth=4; g.strokeRect(6,6,w-12,h-12); g.beginPath(); g.moveTo(w/2,6); g.lineTo(w/2,h-6); g.stroke();
+    g.strokeStyle='#9aa1a8'; g.lineWidth=5; for(const x of [.4,.6]){ g.beginPath(); g.moveTo(w*x,10); g.lineTo(w*x,h-10); g.stroke(); } g.strokeStyle='#e0801f'; g.lineWidth=6; for(const x of [.22,.78]){ g.beginPath(); g.moveTo(w*x,h*.6); g.lineTo(w*x-24,h*.76); g.lineTo(w*x+24,h*.76); g.closePath(); g.stroke(); } },256,256);
+  const cinta=pintado('cinta',(g,w,h)=>{ for(let i=0;i<16;i++){ g.fillStyle=i%2?'#f4f4f2':'#c4161c'; g.fillRect(i*w/16,0,w/16,h); } },512,16);
+  // caja de carga: costados pintados, puerta atrás, riel de abajo con cinta reflectiva
+  const cajon=(g,w,h,l,y,z,lado,frente,atras,techo)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),[lado,lado,techo,gris,frente,atras]); m.position.set(0,y+h/2,z); m.castShadow=m.receiveShadow=true; g.add(m);
+    for(const s of [-1,1]) caja(0.03,0.07,l*0.96,cinta,s*(w/2+0.02),y+0.06,z,g).rotation.y=0; return m; };
+  const frio=(g,y,z,e,azul)=>{ const m=azul?M('#2d6f9e'):M('#f4f5f3',{roughness:.4}); perfil([[z,y],[z+0.42*e,y+0.1],[z+0.5*e,y+0.9*e],[z+0.32*e,y+1.75*e],[z,y+1.8*e]],1.95*Math.min(1,e+0.05),m,g,0.08);
+    for(const s of [-1,1]) caja(0.42*e,0.8*e,0.07,negro,s*0.62*e,y+1.3*e,z+0.5*e,g); caja(0.4*e,0.22*e,0.06,negro,0.4*e,y+0.4*e,z+0.53*e,g); caja(1.7*e,0.04,0.05,gris,0,y+0.75*e,z+0.53*e,g); };
+  function remolque(g,k,c,c2,ejes){
+    const L=13.5, F=L/2, y0=1.22, H=2.95, zr=[]; for(let i=0;i<ejes;i++) zr.push(-F+1.3+i*1.28);
+    const tanque=k==='bombona'||k==='cisterna';
+    for(const s of [-1,1]) caja(0.16,0.32,L-0.4,k==='cort'||k==='paletero'?M(c2||c):gris,s*0.5,1.02,0,g);
+    if(k==='cort'||k==='paletero'){ const marco=M(c2||c,{roughness:.5});
+      caja(2.6,0.16,L,marco,0,y0,0,g); caja(2.6,0.16,L,marco,0,y0+H,0,g); caja(2.5,0.05,L-0.1,M('#8d9298'),0,y0+H+0.1,0,g);
+      for(const z of [-F+0.09,F-0.09]) caja(2.6,H,0.18,marco,0,y0+H/2,z,g);
+      if(k==='cort') for(const s of [-1,1]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.07,H-0.22,L-0.36),cortina(c)); p.position.set(s*1.27,y0+H/2,0); p.castShadow=true; g.add(p); }
+      else for(const s of [-1,1]) for(let i=1;i<6;i++) caja(0.1,H,0.1,marco,s*1.24,y0+H/2,-F+i*L/6,g);
+      const pt=new THREE.Mesh(new THREE.PlaneGeometry(2.4,H-0.1),puertas(c2||c)); pt.rotation.y=Math.PI; pt.position.set(0,y0+H/2,-F-0.02); g.add(pt);
+      for(const s of [-1,1]) caja(0.03,0.07,L*0.96,cinta,s*1.32,y0,0,g); }
+    else if(tanque){ const m=M(c,k==='cisterna'?{metalness:.15,roughness:.25}:{roughness:.45}), r=k==='cisterna'?1.12:1.2, l=k==='cisterna'?11.8:11, y=k==='cisterna'?2.42:2.75;
+      const cu=cil(r,r,l,m,0,y,0,g); if(k==='cisterna') cu.scale.x=1.12;
+      for(const s of [-1,1]){ const e=new THREE.Mesh(new THREE.SphereGeometry(r,22,14),m); e.scale.set(k==='cisterna'?1.12:1,1,k==='cisterna'?0.25:0.45); e.position.set(0,y,s*l/2); e.castShadow=true; g.add(e); }
+      for(const z of [-3.6,0,3.6]){ cil(0.3,0.3,0.18,acero,0,y+r+0.05,z,g,'y'); if(k==='bombona') cil(1.0,0.16,1.0,m,0,1.35,z,g,'y'); else { const a=cil(r+0.03,r+0.03,0.08,acero,0,y,z,g); a.scale.x=1.12; } }
+      caja(0.5,0.05,l*0.8,acero,0,y+r+0.02,0,g); for(const s of [-1,1]){ caja(0.05,2.1,0.05,acero,s*0.2,y-0.2,-l/2-(k==='cisterna'?0.32:0.58),g); caja(0.3,0.06,ejes*1.3,negro,s*1.1,1.12,zr[Math.floor(ejes/2)]||zr[0],g); } for(let i=0;i<6;i++) caja(0.4,0.04,0.05,acero,0,1.7+i*0.32,-l/2-(k==='cisterna'?0.32:0.58),g);
+      caja(2.3,0.22,0.12,M('#f4f4f2'),0,1.0,-F+0.2,g); }
+    else { cajon(g,2.6,H,L,y0,0,lateral(c,c2),M(c),puertas(c),M('#d5d8da')); for(const s of [-1,1]) caja(0.05,0.2,L,acero,s*1.3,y0+0.02,0,g);
+      if(k==='refri') frio(g,y0+0.95,F,1,c2==='equipoazul'); }
+    for(const s of [-1,1]){ caja(0.13,1.0,0.13,gris,s*0.85,0.6,F-3,g); caja(0.36,0.06,0.3,gris,s*0.85,0.08,F-3,g); caja(0.05,0.09,4.6,k==='cort'?M(c2||c):ambar,s*1.22,0.72,0.6,g);
+      caja(0.05,0.6,0.05,gris,s*1.2,0.95,-1.2,g); caja(0.05,0.6,0.05,gris,s*1.2,0.95,2.4,g); for(const x of [0.8,1.08]) cil(0.09,0.09,0.05,x>1?ambar:rojoL,s*x,1.04,-F-0.02,g); }
+    caja(2.3,0.12,0.08,cinta,0,0.55,-F+0.05,g); for(const s of [-1,1]) caja(0.08,0.5,0.08,gris,s*0.7,0.8,-F+0.06,g);
+    llantas(g,[],zr,2.3); }
+  function camionDe(g,tam,liv,fr){
+    const T={mini:[5.0,1.72,1.75,2.35,.62],chico:[6.2,2.0,2.0,2.55,.75],hino:[7.4,2.2,2.25,2.7,.82],faw:[7.2,2.15,2.2,2.65,.8],mercedes:[10.6,2.5,2.7,3.3,1]}[tam]||[6.2,2.0,2.0,2.55,.75];
+    const [L,W,H,yc,e]=T, zf=L/2, cl=tam==='mini'?1.45:tam==='mercedes'?2.1:1.7, piso=0.98*e+0.18, mat=M('#f3f4f2',{roughness:.45});
+    chasis(g,-L/2+0.1,zf-0.6);
+    perfil(tam==='mini'?[[zf-cl,0.5],[zf-0.02,0.5],[zf,1.0],[zf-0.5,1.72],[zf-0.72,yc-0.3],[zf-cl,yc-0.3]]:[[zf-cl,0.62*e],[zf,0.62*e],[zf+0.02,1.45*e],[zf-0.3,yc-0.1],[zf-0.45,yc],[zf-cl,yc]],W*0.94,mat,g,0.08);
+    const yb=tam==='mini'?1.06:1.5*e, yt=tam==='mini'?1.66:yc-0.18, zt=tam==='mini'?zf-0.46:zf-0.26; perfil([[zf+0.1+(tam==='mini'?0.02:0),yb],[zt+0.12,yt],[zt-0.1,yt],[zf-0.12,yb]],W*0.84,vidrio,g,0.02);
+    for(const s of [-1,1]){ caja(0.04,0.48*e+0.05,cl*0.45,vidrio,s*(W*0.47+0.01),(yb+yt)/2+0.02,zf-cl*0.55,g); caja(0.32*e,0.2*e,0.06,faro,s*W*0.34,0.95*e,zf+0.06,g); caja(0.1,0.18*e,0.08,ambar,s*W*0.44,0.95*e,zf+0.04,g); }
+    caja(W*0.5,0.22*e,0.05,tam==='mercedes'?negro:M('#5b6066'),0,1.14*e,zf+0.08,g); caja(W*0.95,0.2,0.16,tam==='mercedes'?M('#5c626b'):mat,0,0.56*e,zf+0.02,g);
+    if(tam==='faw') caja(W*0.88,0.05,0.05,ambar,0,1.34*e,zf+0.1,g); if(tam==='mercedes') cil(0.16,0.16,0.05,cromo,0,1.24*e,zf+0.13,g); espejos(g,W*0.47,yc-0.75*e,zf-0.12);
+    const lb=L-cl-0.2, zb=-L/2+lb/2; cajon(g,W,H,lb,piso,zb,lateral('#f2f3f1',liv||''),M('#f2f3f1'),puertas('#f2f3f1'),M('#d5d8da'));
+    if(fr==='frio'){ const ye=piso+H-(tam==='mini'?0.42:0.78), al=tam==='mini'?0.36:0.7, ze=zb+lb/2; caja(W*0.78,al,0.62,M('#eceeec',{roughness:.4}),0,Math.max(ye+al/2,yc+al/2+0.03),ze+0.3,g); caja(W*0.66,al*0.5,0.05,negro,0,Math.max(ye+al/2,yc+al/2+0.03),ze+0.62,g); }
+    caja(W*0.9,0.1,0.08,cinta,0,0.5*e,-L/2+0.02,g); for(const s of [-1,1]) caja(0.2,0.14,0.05,rojoL,s*W*0.38,piso-0.1,-L/2,g);
+    llantas(g,[zf-cl*0.62],tam==='mercedes'?[-L/2+1.6,-L/2+2.85]:[-L/2+L*0.21],W*0.86,e*(tam==='mini'?.95:1)); }
+  T3.modelo=u=>{ const g=new THREE.Group(), [k,c,c2,x]=u.as.split('|');
+    let alto=5.4;
+    if(u.t==='C') remolque(g,k,c,c2,+x||2);
+    else if(k==='cam'){ camionDe(g,c,c2,x); alto=c==='mercedes'?5:4.1; }
+    else { const ej=+x||2, trompa=['m2','columbia','kenworth','n10'].includes(k), del=trompa?2.85:2.0, z=trompa?-2.3:-1.9;
+      chasis(g,z-1.4,trompa?3.6:3.1); trasera(g,ej,z); if(trompa) cabinaTrompa(g,k,c); else cabinaPlana(g,k,c,c2,3.35,k==='volvoviejo'?3.25:3.45);
+      llantas(g,[del],ej>1?[z-0.65,z+0.65]:[z],2.2); }
     const et=textura((c,w,h)=>{ c.fillStyle=t3Color(t3Horas(u.desde)); c.beginPath(); if(c.roundRect) c.roundRect(6,10,w-12,h-20,22); else c.rect(6,10,w-12,h-20); c.fill();
       c.fillStyle='#fff'; c.font='bold 64px Arial, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(u.placa,w/2,h/2+2); },420,120);
-    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:et,depthTest:false})); s.scale.set(4.2,1.2,1); s.renderOrder=9; s.position.set(0,u.t==='T'?5.2:5.6,0); g.add(s);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:et,depthTest:false})); s.scale.set(4.2,1.2,1); s.renderOrder=9; s.position.set(0,alto,0); g.add(s);
     g.traverse(o=>{ if(o.isMesh||o.isSprite) o.userData.u=u.placa; }); return g; };
   T3.gu=new THREE.Group(); sc.add(T3.gu);
   // tocar: unidad o bahía (si el dedo no se movió)
@@ -3300,7 +3410,7 @@ async function t3Pintar(adentro){
   if($('t3d').hidden||S.tab!=='tal') return;
   T3.tam(); T3.r.setAnimationLoop(T3.loop);
   // las unidades se vuelven a armar solo si algo cambió (placa, bahía, tipo o color del tiempo)
-  const firma=T3.u.map(u=>[u.placa,u.bahia,u.extra,u.t,u.sub,t3Color(t3Horas(u.desde))].join('|')).join(';');
+  const firma=T3.u.map(u=>[u.placa,u.bahia,u.extra,u.as,t3Color(t3Horas(u.desde))].join('|')).join(';');
   if(firma!==T3.firma){ T3.firma=firma; T3.gu.clear(); let i=0;
     for(const u of T3.u){ const g=T3.modelo(u), b=T3.b.find(x=>x.id===(u.bahia||u.extra));
       if(b){ g.position.set(b.x,0,b.z); g.rotation.y=b.rot; }          // de retroceso: la trompa mira al patio
@@ -3350,7 +3460,7 @@ function t3Panel(){
   const mx=U.length?Math.max(...U.map(u=>t3Horas(u.desde))):0, s=U.find(u=>u.placa===T3.sel), bb=!s&&T3.bah?T3_BAHIAS.find(x=>x[0]===T3.bah):null;
   let h=`<div class="t3-kp"><div><b>${ocT}/4</b><span>bahías de tractos y camiones</span></div><div><b>${ocC}/4</b><span>bahías de carretas y furgones</span></div>
     <div><b>${U.length}</b><span>unidades en el taller</span></div><div><b>${U.length?t3Dur(mx):'—'}</b><span>la que más lleva</span></div></div>`;
-  if(s) h+=`<div class="t3-det"><h3>${esc(s.placa)}</h3><p class="sub">${esc(s.sub)}${s.motivo?' · '+esc(s.motivo):''}</p>
+  if(s) h+=`<div class="t3-det"><h3>${esc(s.placa)}</h3><p class="sub">${esc(s.nom)}${s.motivo?' · '+esc(s.motivo):''}</p>
     <p>${s.bahia?`<b>Bahía ${esc(s.bahia)}</b>`:`<b>Bahía adicional ${esc(s.extra||'')}</b> (al costado del galpón)`} · entró ${esc(hora(s.desde))} · lleva <b style="color:${t3Color(t3Horas(s.desde))}">${t3Dur(t3Horas(s.desde))}</b></p>
     ${s.quien?`<p class="sub">La metió ${esc(s.quien)}${s.por?` · ubicada por ${esc(s.por)}`:''}</p>`:''}${s.nota?`<p>📝 ${esc(s.nota)}</p>`:''}
     ${s.ords.length?`<p>Órdenes abiertas:</p>${s.ords.map(o=>`<button class="btn sm" data-ir="${esc(o.id)}">${esc(o.id)}${o.esp?' · '+esc(o.esp):''} · ${o.n} pendiente(s)</button>`).join('')}`:'<p class="sub">Sin orden abierta</p>'}
@@ -3360,10 +3470,10 @@ function t3Panel(){
   else if(bb) h+=`<div class="t3-det"><h3>Bahía ${esc(bb[0])}</h3><p class="sub">${bb[1]==='T'?'Para tractos y camiones':'Para carretas y furgones'}</p><p class="t3-libre">Libre</p>
     ${sin.filter(u=>u.t===bb[1]).length?`<p class="sub">Toca una unidad de las adicionales para ubicarla.</p>`:''}<div class="bts"><button class="btn" data-t3a="cerrar">Cerrar</button></div></div>`;
   if(sin.length) h+=`<h2 class="sec">En bahías adicionales (${sin.length})</h2>`+sin.map(u=>`<button class="t3-bah" data-t3u="${esc(u.placa)}" aria-pressed="${T3.sel===u.placa}"><span class="id" style="background:#7a828c">${u.extra||'—'}</span>
-    <span><b>${esc(u.placa)}</b><small>${esc(u.sub)}${u.motivo?' · '+esc(u.motivo):''}</small></span><b style="color:${t3Color(t3Horas(u.desde))}">${t3Dur(t3Horas(u.desde))}</b></button>`).join('');
+    <span><b>${esc(u.placa)}</b><small>${esc(u.nom)}${u.motivo?' · '+esc(u.motivo):''}</small></span><b style="color:${t3Color(t3Horas(u.desde))}">${t3Dur(t3Horas(u.desde))}</b></button>`).join('');
   h+=`<h2 class="sec">Bahías</h2>`+T3_BAHIAS.map(([id,tipo])=>{ const o=U.find(u=>u.bahia===id), dest=T3.mover&&s&&tipo===s.t&&!o;
     return `<button class="t3-bah${dest?' dest':''}" data-t3b="${id}" aria-pressed="${T3.bah===id}"><span class="id" style="background:${tipo==='T'?'#1b1d22':'#2453a6'}">${id}</span>
-      <span>${o?`<b>${esc(o.placa)}</b><small>${esc(o.sub)}${o.motivo?' · '+esc(o.motivo):''}</small>`:`<span class="t3-libre">Libre</span><small>${tipo==='T'?'Tracto / camión':'Carreta / furgón'}</small>`}</span>
+      <span>${o?`<b>${esc(o.placa)}</b><small>${esc(o.nom)}${o.motivo?' · '+esc(o.motivo):''}</small>`:`<span class="t3-libre">Libre</span><small>${tipo==='T'?'Tracto / camión':'Carreta / furgón'}</small>`}</span>
       <span>${o?`<b style="color:${t3Color(t3Horas(o.desde))}">${t3Dur(t3Horas(o.desde))}</b>`:''}</span></button>`; }).join('');
   h+=`<button class="btn primary tal-entra" data-tent="1">🔧 Entró una unidad</button>`;
   $('t3Pan').innerHTML=h;
