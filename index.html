@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p46PD/HGOr5yRp0LWHAKJ7irhSOtaAYLqk+WDlq8GzY=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-va+qj0XCJ+PvJ7IgNfrmriMoGoBARkmYD6HG4vUvD0g=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -771,7 +771,7 @@ async function fechasDeReporte(){
 async function firmarFotos(){
   const faltan=[...new Set(S.trab.filter(t=>!t.foto_archivada).flatMap(t=>[t.foto_path,...(t.fotos||[])])
     .concat((S.cot||[]).flatMap(c=>c.fotos||[])).concat(S.reg.filter(r=>r.tipo==='REALIZADO'||r.tipo==='AUXILIO').flatMap(r=>r.fotos||[]))
-    .concat((S.prev||[]).filter(p=>p.estado==='POR_VALIDAR'||p.creado_por===S.uid).slice(0,60).flatMap(p=>[p.foto_tablero,...(p.fotos||[])])).filter(p=>p&&!S.urls[p]))];
+    .concat((S.prev||[]).filter(p=>esAdm()||p.estado==='POR_VALIDAR'||p.creado_por===S.uid).slice(0,80).flatMap(p=>[p.foto_tablero,...(p.fotos||[])])).filter(p=>p&&!S.urls[p]))];
   if(!faltan.length) return;
   try{ const { data } = await sb.storage.from('evidencias').createSignedUrls(faltan, 3600);
     (data||[]).forEach(d=>{ if(d.signedUrl) S.urls[d.path]=d.signedUrl; }); }catch(_){}
@@ -1157,7 +1157,7 @@ function pintarHist(){
   // 2.96: los preventivos que finalicé (últimos 60 días)
   const misPv=todos?[]:(S.prev||[]).filter(p=>p.creado_por===S.uid);
   if(misPv.length) h+=`<h2 class="sec">Mis preventivos (${misPv.length})</h2><div class="orden">`+misPv.slice(0,40).map(p=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(p.placa))}</span><div class="ib">
-      <span class="desc">Preventivo ${esc(p.tipo)} · ${esc(sistemasPrev(p))}</span><span class="meta"><span class="pill ${p.estado==='RECHAZADO'?'e-ANULADO':'e-HECHO'}">${p.estado==='RECHAZADO'?'Anulado':'Cambiado'}</span><span>${esc(dia(p.fecha))}</span>${p.km!=null?`<span>${esc(miles(p.km))} km</span>`:''}${p.galones?`<span>${esc(p.galones)} gal</span>`:''}${p.estado==='RECHAZADO'&&p.motivo_rechazo?`<span>${esc(p.motivo_rechazo)}</span>`:''}</span></div></div>`).join('')+`</div>`;
+      <span class="desc">Preventivo ${esc(p.tipo)} · ${esc(sistemasPrev(p))}</span><span class="meta"><span class="pill ${p.estado==='RECHAZADO'?'e-ANULADO':'e-HECHO'}">${p.estado==='RECHAZADO'?'Anulado':'Cambiado'}</span><span>${esc(dia(p.fecha))}</span>${p.km!=null?`<span>${esc(miles(p.km))} km</span>`:''}${p.galones?`<span>${esc(p.galones)} gal</span>`:''}${p.estado==='RECHAZADO'&&p.motivo_rechazo?`<span>${esc(p.motivo_rechazo)}</span>`:''}</span>${fotosPrev(p)}</div></div>`).join('')+`</div>`;
   if(!todos){ if(!S.misPendAl||Date.now()-S.misPendAl>60000) cargarMisPend();
     const mp=S.misPend||[];
     if(mp.length) h+=`<h2 class="sec">Pendientes que añadí (${mp.length})</h2><div class="orden">`+mp.map(x=>`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.placa))}</span><div class="ib">
@@ -1230,7 +1230,7 @@ function pintarTodos(el){
   for(const r of S.reg){ if(r.tipo!=='REALIZADO'||!r.creado_por) continue;
     items.push({k:String(r.fecha||'').slice(0,10)+'|'+String(r.creado_en||''), f:String(r.fecha||'').slice(0,10), p:r.placa||'', d:r.descripcion||'', q:r.creado_por, r, tipo:'a'}); }
   const bH=sinT(S.bHist||'');
-  const enRango=items.filter(x=>enFechaHist(x.f)&&(!bH||sinT(x.p).includes(bH)||sinT(x.d).includes(bH)||sinT(x.tipo==='o'?x.t.orden_id:x.r.orden_id||'').includes(bH)));
+  const enRango=items.filter(x=>enFechaHist(x.f)&&(!bH||sinT(x.p).includes(bH)||sinT(x.d).includes(bH)||sinT((x.tipo==='o'?x.t.orden_id:(x.r||{}).orden_id)||'').includes(bH)));
   const cuenta={}; enRango.forEach(x=>cuenta[x.q]=(cuenta[x.q]||0)+1);
   const quien=S.histTec&&S.histTec!=='TODOS'?S.histTec:'TODOS';
   const todosTec=[...new Set(items.map(x=>x.q))].map(id=>[id,S.tec[id]||'Sin nombre']).sort((a,b)=>a[1].localeCompare(b[1]));
@@ -1267,7 +1267,9 @@ function pintarTodos(el){
     } else if(x.tipo==='p'){ const p=x.pv;
       html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
         <span class="desc">🛢️ ${esc(x.d)}</span>
-        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${subido(p.creado_en,x.f)}<span class="pill ${p.estado==='VALIDADO'?'e-HECHO':'e-PENDIENTE'}">${p.estado==='VALIDADO'?'Validado':'En validación'}</span>${p.km_no_marca?'':`<span>${esc(miles(p.km))} km</span>`}${p.galones?`<span>${esc(p.galones)} gal</span>`:''}</span>
+        <span class="meta"><span class="quien">👷 ${esc(nom)}</span>${subido(p.creado_en,x.f)}<span class="pill ${p.estado==='VALIDADO'?'e-HECHO':'e-PENDIENTE'}">${p.estado==='VALIDADO'?'Validado':'En validación'}</span>${kmPrev(p)}${p.galones?`<span>${esc(p.galones)} gal</span>`:''}</span>
+        ${(p.filtros||[]).length?`<span class="meta">Filtros: ${esc(p.filtros.join(', '))}</span>`:''}${p.detalles?`<span class="meta">“${esc(p.detalles)}”</span>`:''}
+        ${fotosPrev(p)}
       </div></div>`;
     } else { const r=x.r;
       html+=`<div class="item"><span class="plate" style="font-size:12px;align-self:start">${esc(vePlaca(x.p))}</span><div class="ib">
@@ -1624,6 +1626,7 @@ function prevLinea(placa, pv){
   const v=pv.val[0];
   // 2.96: validado al instante: se dice «cambiado», con quién y cuándo; el administrador puede anularlo
   if(v) h+=`<span class="meta">✔ Cambiado el ${esc(dia(v.fecha))} · preventivo ${esc(v.tipo)} (${esc(sistemasPrev(v))}) · ${esc(v.creado_por_nombre||'')}${pv.valMotor===v?' · 0 % hasta el próximo status':''}${v.status_estado?` · ${esc(STATUS_PREV[v.status_estado]||v.status_estado)}${v.status_semana?' '+esc(v.status_semana):''}${v.status_estado==='OBSERVADO'&&v.status_motivo?': '+esc(v.status_motivo):''}`:''}</span>`;
+  if(v&&esAdm()) h+=`<span class="meta">${kmPrev(v)}${v.galones?`<span>${esc(v.galones)} gal</span>`:''}</span>${fotosPrev(v)}`;
   const rech=pv.ps.find(p=>p.estado==='RECHAZADO'&&p.creado_por===S.uid&&diasDesde(p.validado_en)<=15);
   if(rech) h+=`<span class="meta" style="color:var(--crit)">✖ Tu preventivo del ${esc(dia(rech.fecha))} fue anulado: ${esc(rech.motivo_rechazo||'')}</span>`;
   if(v&&esAdm()&&!v.status_estado) h+=`<div class="chips"><button class="chip" data-pva="${esc(v.id)}">✖ Anular (mal registrado)</button></div>`;
@@ -1631,6 +1634,21 @@ function prevLinea(placa, pv){
   const ambos=pv.abiertos.some(p=>p.motor)&&pv.abiertos.some(p=>p.caja||p.corona);
   h+=`<div class="chips">${ambos?'':`<button class="chip" data-pvf="${esc(placa)}">Finalizar preventivo</button>`}${mio?`<button class="chip" data-pvp="${esc(placa)}">+ Pendiente encontrado</button>`:''}</div>`;
   return `<div class="ib" style="padding:0 12px 10px">${h}</div>`;
+}
+// 2.98.1: las fotos del preventivo (primero el tablero) y el control del kilometraje, en todas partes
+function fotosPrev(p){
+  const fs=[p.foto_tablero,...(p.fotos||[])].filter(Boolean), v=fs.filter(x=>S.urls[x]);
+  if(!fs.length) return '<span class="meta" style="color:var(--warn)">Sin fotos</span>';
+  if(!v.length) return `<span class="meta">${fs.length} foto(s) · cargando…</span>`;
+  return `<span class="meta">${v.map((x,i)=>`<a class="vfoto" href="${esc(S.urls[x])}" target="_blank" rel="noopener" title="${x===p.foto_tablero?'Tablero (kilometraje)':'Foto '+i}"><img class="thumb" loading="lazy" decoding="async" src="${esc(S.urls[x])}" alt="${x===p.foto_tablero?'Foto del tablero':'Foto '+i}"></a>`).join('')}</span>`;
+}
+function kmPrev(p){
+  if(!esAdm()) return p.km_no_marca?'<span>El tablero no marca</span>':`<span>${esc(miles(p.km))} km</span>`;
+  // el esperado solo sirve si el status es de antes del cambio (después ya cuenta desde el cambio)
+  const u=((S.ace&&S.ace.u)||[]).find(x=>x.p===p.placa), sirve=u&&!p.status_estado&&(!u.ul||String(u.ul).slice(0,10)<=String(p.fecha).slice(0,10));
+  const ke=sirve?kmEsperado(p.placa,p.fecha):null, dif=(p.km!=null&&ke!=null)?p.km-ke:null;
+  const c=p.km_no_marca?'var(--warn)':dif==null?'var(--fg)':Math.abs(dif)<=1500?'var(--ok)':Math.abs(dif)<=3000?'var(--warn)':'var(--crit)';
+  return `<span style="color:${c}">${p.km_no_marca?'⚠ El tablero no marca':esc(miles(p.km))+' km'}${ke!=null?` · esperado ≈ ${esc(miles(ke))}${dif!=null?` (${dif>0?'+':''}${esc(miles(dif))})`:''}`:''}</span>`;
 }
 function prevTarjeta(p){
   const ke=kmEsperado(p.placa,p.fecha), dif=(p.km!=null&&ke!=null)?p.km-ke:null;
