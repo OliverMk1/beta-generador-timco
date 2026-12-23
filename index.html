@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VWCFPl45oq0Gx7ALsMN6IWndP5lQuG89zV1hF5/WzUo=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ir/nFlCXdOCfXvNdvQ3/fsmzeR4UkcshrdJROFqyLhQ=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -105,6 +105,8 @@ h2.sec{font-family:var(--f-display);font-size:19px;margin:18px 0 8px;letter-spac
 .empty{text-align:center;color:var(--muted);padding:34px 16px;background:var(--surface);border:1px dashed var(--line);border-radius:10px;margin-top:14px}
 .empty b{display:block;color:var(--fg);font-family:var(--f-display);font-size:20px;margin-bottom:4px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.tinf{overflow-x:auto;margin-top:8px}.tinf table{width:100%;border-collapse:collapse;font-size:13px}.tinf th,.tinf td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}.tinf .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iinf{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.iinf>b{min-width:74px;font-size:18px;font-variant-numeric:tabular-nums}.iinf small{display:block;opacity:.75;margin-top:2px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center}
 .kpi b{display:block;font-family:var(--f-mono);font-size:20px}
 .kpi span{font-size:12px;color:var(--muted)}
@@ -1162,6 +1164,7 @@ let tBH; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bHis
 function pintarHist(){
   const el=$('pHist'), adm=!!(S.me&&S.me.es_admin);
   if(adm&&S.histElegido===undefined){ S.histElegido=true; S.histTodos=true; }
+  if(adm&&S.histInf) return pintarInforme(el);
   if(adm&&S.histReal) return pintarReal(el);
   if(adm&&S.histTodos) return pintarTodos(el);
   const enCola=new Map(S.cola.map(c=>[c.id,c]));
@@ -1339,7 +1342,7 @@ const PER_REAL=[[7,'7 días'],[30,'30 días'],[60,'2 meses'],['todo','📚 Todo 
 S.rAnio=''; S.rFaltan=[];
 S.rOp='TODOS'; S.rCat='TODAS'; S.rPer=60; S.rOrd='rec'; S.rFoto=false; S.rTope=60; S.rBus=''; S.rFirm=new Set();
 // 2.91.2: tres vistas claras para el administrador; por defecto, lo que hizo TODO el taller
-const chipsHist = () => `<div class="seg3 seg4" role="group" aria-label="Qué ver"><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal}">👷 Todo el taller</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal&&S.rPer!=='todo'}">📸 Con fotos (2 meses)</button><button class="chip" data-hist="3" aria-pressed="${!!S.histReal&&S.rPer==='todo'}">📚 Historial completo</button><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal}">🙋 Solo lo mío</button></div>`;
+const chipsHist = () => `<div class="seg3 seg4" role="group" aria-label="Qué ver"><button class="chip" data-hist="1" aria-pressed="${!!S.histTodos&&!S.histReal&&!S.histInf}">👷 Todo el taller</button><button class="chip" data-hist="2" aria-pressed="${!!S.histReal&&S.rPer!=='todo'}">📸 Con fotos (2 meses)</button><button class="chip" data-hist="3" aria-pressed="${!!S.histReal&&S.rPer==='todo'}">📚 Historial completo</button><button class="chip" data-hist="4" aria-pressed="${!!S.histInf}">📊 Informe quincenal</button><button class="chip" data-hist="0" aria-pressed="${!S.histTodos&&!S.histReal&&!S.histInf}">🙋 Solo lo mío</button></div>`;
 const nomOp = n => String(n||'').toLowerCase().replace(/(^|[\s,])\S/g, m=>m.toUpperCase());
 const opsDe = r => String(r.a||'').split(/\s*,\s*|\s+Y\s+/i).map(x=>x.trim()).filter(x=>x&&x!=='TODOS');
 const diasAtras = n => { const d=new Date(hoyISO()+'T12:00:00'); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
@@ -1402,6 +1405,65 @@ const ESP_LBL = c => c==='PREVENTIVO' ? '🛢️ Preventivo' : c ? ESP_NOM(c) : 
 S.rOps=new Set(); S.rCats=new Set();
 function filtrosReal(base, m, f){            // f = {ops, cats}: lo elegido en «Filtros»
   return base.filter(r=>(!f.ops.size||opsDeR(r,m).some(o=>f.ops.has(o)))&&(!f.cats.size||f.cats.has(r.c||'')));
+}
+// ---------- 2.100 · Informe quincenal (lo calcula la PC; aquí se ve y se imprime) ----------
+const fCorta = x => String(x||'').slice(8,10)+'/'+String(x||'').slice(5,7)+'/'+String(x||'').slice(2,4);
+function pintarInforme(el){
+  const P=S.pubs.informe; let h=`<h2 class="sec">Informe quincenal</h2>`+chipsHist();
+  if(!P||!P.datos){ cargarPub('informe');
+    el.innerHTML=h+(P&&!P.cargando?`<div class="empty"><b>Todavía no hay informe en la nube</b>El Generador lo sube en su próxima vuelta.</div>`:esqueleto(5,'Cargando el informe…')); return; }
+  cargarPub('informe');
+  const qs=P.datos.q||[], i=qs[S.infQ===undefined?1:S.infQ]?(S.infQ===undefined?1:S.infQ):0, q=qs[i], r=q.res;
+  const t=(cab,filas,num)=>`<div class="tinf"><table><thead><tr>${cab.map((c,k)=>`<th${k>=num?' class="n"':''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${filas.map(f=>`<tr>${f.map((x,k)=>`<td${k>=num?' class="n"':''}>${esc(String(x))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  h+=`<div class="chips" style="margin-top:10px">${qs.map((x,k)=>[x,k]).reverse().map(([x,k])=>`<button class="chip" data-infq="${k}" aria-pressed="${k===i}">${k===0?'En curso':'Última cerrada'} · ${fCorta(x.de)} al ${fCorta(x.ha)}</button>`).join('')}</div>
+    <p class="sub">N.º ${esc(q.n)}${i===0?' · avance, todavía no cierra':''}${P.act?` · datos del ${esc(dia(P.act).replace(/\.$/,''))}`:''}</p>
+    <div class="kpis"><div class="kpi"><b>${r.ini}</b><span>al inicio</span></div><div class="kpi"><b>${r.lev}</b><span>levantadas</span></div>
+      <div class="kpi"><b>${r.nue}</b><span>nuevas</span></div><div class="kpi rojo"><b>${r.fin}</b><span>al final</span></div></div>
+    <div class="actions" style="margin-top:12px"><button class="btn primary" data-infp="0">📄 Descargar PDF</button><button class="btn" data-infp="1">Compartir / imprimir</button></div>
+    <h2 class="sec">Indicadores</h2>${q.ind.map(x=>`<div class="iinf"><b>${esc(String(x[1]))}${esc(x[2])}</b><div><strong>${esc(x[0])}</strong><small>${esc(x[3]||'')}</small></div></div>`).join('')}
+    <h2 class="sec">Pendientes por categoría</h2>${t(['Categoría','Cantidad','%'],q.cat.map(x=>[ESP_NOM(x[0]),x[1],x[2]]),1)}
+    <h2 class="sec">Levantadas en la quincena</h2>${t(['Categoría','Reportadas','Del taller','Total'],q.lev.map(x=>[ESP_NOM(x[0]),x[1],x[2],x[3]]),1)}
+    <h2 class="sec">Pendientes por unidad</h2>${t(['Placa','Conductor','Pend.','+30 días'],q.uni.slice(0,30),2)}${q.uni.length>30?`<p class="sub">Las 30 con más pendientes; el PDF trae las ${q.uni.length}.</p>`:''}
+    ${(P.datos.hist||[]).length?`<h2 class="sec">Informes anteriores</h2>${t(['Informe','Del','Al','Inicio','Levant.','Nuevas','Final'],P.datos.hist.slice().reverse().map(x=>[x[0],fCorta(x[1]),fCorta(x[2]),x[3],x[4],x[5],x[6]]),3)}`:''}`;
+  el.innerHTML=h;
+}
+async function armarInformeQ(){
+  await libsPDF();
+  const D=S.pubs.informe.datos, i=D.q[S.infQ===undefined?1:S.infQ]?(S.infQ===undefined?1:S.infQ):0, q=D.q[i], r=q.res;
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, M=12, AZ=[0,105,110], NA=[230,120,30];
+  doc.setFillColor(...AZ); doc.rect(0,0,W,30,'F');
+  if(LOGO.startsWith('data:')){ try{ doc.setFillColor(255,255,255); doc.roundedRect(M,6,38,18,2,2,'F'); doc.addImage(LOGO,'PNG',M+2,8,34,14,undefined,'FAST'); }catch(_){} }
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('Informe quincenal de mantenimiento', M+44, 14);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(`N.º ${q.n} · del ${fCorta(q.de)} al ${fCorta(q.ha)}${i===0?' (avance)':''}`, M+44, 21);
+  doc.setFontSize(8); doc.text('Generado desde Beta Taller el '+new Date().toLocaleDateString('es-PE')+(S.me?' por '+S.me.nombre:''), M+44, 26.5);
+  doc.setFillColor(...NA); doc.rect(0,30,W,1.4,'F');
+  const k=[[r.ini,'al inicio'],[r.lev,'levantadas'],[r.nue,'nuevas'],[r.fin,'al final']], kw=(W-2*M-9)/4;
+  k.forEach(([n,t],j)=>{ const x=M+j*(kw+3); doc.setDrawColor(...AZ); doc.setLineWidth(.4); doc.roundedRect(x,37,kw,17,2,2);
+    doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(...AZ); doc.text(String(n),x+kw/2,46,{align:'center'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(80); doc.text(t,x+kw/2,51,{align:'center'}); });
+  let y=62;
+  const tabla=(tit,cab,filas,cols)=>{ if(!filas.length) return; if(y>262){ doc.addPage(); y=16; }
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...AZ); doc.text(tit,M,y); doc.setTextColor(0);
+    doc.autoTable({startY:y+2, head:[cab], body:filas.map(f=>f.map(String)), theme:'striped', margin:{left:M,right:M}, styles:{fontSize:8,cellPadding:1.5,valign:'middle'},
+      headStyles:{fillColor:AZ,textColor:255}, alternateRowStyles:{fillColor:[240,247,247]}, columnStyles:cols||{}}); y=doc.lastAutoTable.finalY+8; };
+  const c={halign:'center'};
+  tabla('Indicadores',['Indicador','Valor','Qué significa'],q.ind.map(x=>[x[0],x[1]+x[2],x[3]||'']),{0:{cellWidth:58},1:{cellWidth:20,halign:'center'}});
+  tabla('Pendientes por categoría',['Categoría','Cantidad','%'],q.cat.map(x=>[ESP_NOM(x[0]),x[1],x[2]]),{1:c,2:c});
+  tabla('Levantadas en la quincena',['Categoría','Reportadas en checklist','Hechas por el taller','Total'],q.lev.map(x=>[ESP_NOM(x[0]),x[1],x[2],x[3]]),{1:c,2:c,3:c});
+  tabla(`Pendientes por unidad (${q.uni.length})`,['Placa','Conductor','Pendientes','Más de 30 días'],q.uni,{2:c,3:c});
+  tabla('Informes anteriores',['Informe','Del','Al','Al inicio','Levantadas','Nuevas','Al final'],(D.hist||[]).slice().reverse().map(x=>[x[0],fCorta(x[1]),fCorta(x[2]),x[3],x[4],x[5],x[6]]),{3:c,4:c,5:c,6:c});
+  const n=doc.internal.getNumberOfPages();
+  for(let j=1;j<=n;j++){ doc.setPage(j); doc.setFontSize(7); doc.setTextColor(130); doc.text(`Órdenes de la quincena: ${q.os[0]} emitidas, ${q.os[1]} cerradas`, M, 292); doc.text(`Pág. ${j} de ${n}`, W-M, 292, {align:'right'}); }
+  return {doc, nombre:`Informe_quincenal_${q.n}.pdf`};
+}
+async function pdfInforme(compartir, btn){
+  const txt=btn.textContent; btn.disabled=true; btn.textContent='Armando PDF…';
+  try{ const {doc,nombre}=await armarInformeQ();
+    if(!compartir) doc.save(nombre);
+    else { const blob=doc.output('blob'), f=new File([blob],nombre,{type:'application/pdf'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f],title:nombre}); }catch(_){} } else window.open(URL.createObjectURL(blob),'_blank'); }
+  }catch(e){ toast(esRed(e)?'Sin señal: no se pudo armar el informe.':'No se pudo armar el informe.'); }
+  finally{ btn.disabled=false; btn.textContent=txt; }
 }
 function pintarReal(el){
   const P=S.pubs.realizados;
@@ -2354,8 +2416,10 @@ document.addEventListener('click',e=>{
                          const a=$('o-'+b.dataset.ir); if(a) a.scrollIntoView({block:'start'}); }
   else if(b.dataset.esp){ S.esp=b.dataset.esp; pintarOrdenes(); }
   else if(b.dataset.sem!==undefined && b.classList.contains('chip')){ S.semAce=b.dataset.sem; pintarAceite(); }
-  else if(b.dataset.hist!==undefined){ const v=b.dataset.hist; S.histElegido=true; S.histReal=v==='2'||v==='3'; S.histTodos=v==='1';
+  else if(b.dataset.hist!==undefined){ const v=b.dataset.hist; S.histElegido=true; S.histReal=v==='2'||v==='3'; S.histTodos=v==='1'; S.histInf=v==='4';
     if(v==='3'){ S.rPer='todo'; S.rAnio=''; S.rFoto=false; S.rDia=''; S.rTope=60; } else if(v==='2'&&S.rPer==='todo'){ S.rPer=60; S.rTope=60; } pintarHist(); }
+  else if(b.dataset.infq!==undefined){ S.infQ=+b.dataset.infq; pintarHist(); }
+  else if(b.dataset.infp!==undefined) pdfInforme(b.dataset.infp==='1', b);
   else if(b.id==='bFil') abrirFiltrosReal();
   else if(b.dataset.rq!==undefined){ const k=b.dataset.rq;
     if(k==='todo'){ S.rOps.clear(); S.rCats.clear(); S.rFoto=false; S.rDia=''; S.rBus=''; }
@@ -2788,7 +2852,7 @@ async function cargarPub(clave){
   S.pubs[clave]={...(c||{}),cargando:true};
   const r=await sb.from('publicaciones').select('datos,actualizado').eq('clave',clave).maybeSingle();
   S.pubs[clave]={datos:(r.data&&r.data.datos)||null, act:r.data&&r.data.actualizado, al:Date.now(), err:!!r.error};
-  if(S.tab==='pend') pintarPend(); else if(S.tab==='hist' && (clave==='realizados'||clave.startsWith('archivo'))) pintarHist();
+  if(S.tab==='pend') pintarPend(); else if(S.tab==='hist' && (clave==='realizados'||clave==='informe'||clave.startsWith('archivo'))) pintarHist();
 }
 const ESP_NOM = c => CAT[c] || (c ? c.charAt(0)+c.slice(1).toLowerCase() : 'Sin categoría');
 function pintarHistorial(){
