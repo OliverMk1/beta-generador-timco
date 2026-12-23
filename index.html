@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-va+qj0XCJ+PvJ7IgNfrmriMoGoBARkmYD6HG4vUvD0g=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VWCFPl45oq0Gx7ALsMN6IWndP5lQuG89zV1hF5/WzUo=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -645,7 +645,7 @@ $('fLogin').onsubmit = async e => {
 };
 $('salir').onclick = async () => { await borrarCache(); await sb.auth.signOut(); location.reload(); };
 $('bMenu').onclick = () => { const m=$('menu'); m.hidden=!m.hidden; $('bMenu').setAttribute('aria-expanded', !m.hidden); };
-$('mRecargar').onclick = () => { $('menu').hidden=true; cargar(); };
+$('mRecargar').onclick = () => { $('menu').hidden=true; crudo.en=0; cargar(); };
 function pedirClaveNueva(){
   S.claveObligatoria=true; $('cT').textContent='Crea tu propia contraseña';
   $('cErr').textContent='Por seguridad, cambia la contraseña que te dieron por una que solo tú sepas (8 o más caracteres).';
@@ -683,11 +683,46 @@ async function todo(armar){
 }
 // 2.92: una sola carga a la vez; si llega otro aviso mientras carga, se vuelve a cargar al terminar.
 // Así una respuesta vieja y lenta nunca pisa a una nueva (antes, a veces salía vacío o con lo de otro).
-let cargaEnCurso=null, cargaOtra=false;
-function cargar(){
-  if(cargaEnCurso){ cargaOtra=true; return cargaEnCurso; }
-  cargaEnCurso=(async()=>{ do{ cargaOtra=false; await cargarYa(); } while(cargaOtra); })().finally(()=>{ cargaEnCurso=null; });
+// 2.99: gasta mucho menos datos. `partes` = las tablas que cambiaron (null = todas). Órdenes y trabajos
+// se piden enteros solo al abrir y cada 15 min; el resto de veces, solo las filas que cambiaron.
+let cargaEnCurso=null, cargaOtra=null;
+const COMPLETA_MS=15*60000;
+function cargar(partes){
+  const pide=Array.isArray(partes)?partes:null;
+  if(cargaEnCurso){ cargaOtra=(!pide||(cargaOtra&&cargaOtra.todo))?{todo:true}:{p:[...((cargaOtra||{}).p||[]),...pide]}; return cargaEnCurso; }
+  cargaEnCurso=(async()=>{ let q=pide; for(;;){ cargaOtra=null; await cargarYa(q); if(!cargaOtra) break; q=cargaOtra.todo?null:cargaOtra.p; } })().finally(()=>{ cargaEnCurso=null; });
   return cargaEnCurso;
+}
+// lo último que se bajó de la nube, por tabla y de ESTE usuario
+let crudo={uid:null, en:0};
+async function porCambios(clave, armar, orden, completa){
+  const v=crudo[clave];
+  if(completa||!v||!v.cur){
+    const r=await todo(armar); if(r.error) return r;
+    return {data:r.data, error:null, cur:r.data.reduce((m,x)=>x.actualizado&&x.actualizado>m?x.actualizado:m,'')};
+  }
+  // dos minutos de traslape: una fila guardada justo en el límite no se pierde
+  const r=await todo(()=>armar().gte('actualizado',new Date(new Date(v.cur).getTime()-120000).toISOString()));
+  if(r.error) return r;
+  if(!r.data.length) return v;
+  const m=new Map(v.data.map(x=>[x.id,x])); let cur=v.cur;
+  for(const x of r.data){ m.set(x.id,x); if(x.actualizado&&x.actualizado>cur) cur=x.actualizado; }
+  return {data:[...m.values()].sort(orden), error:null, cur};
+}
+// plan, planes, flota y aceite: primero se pregunta cuáles cambiaron y solo esos se bajan
+async function paquetes(claves, completa){
+  const v=crudo.pb; let faltan=claves;
+  if(!completa&&v&&!v.error&&v.data.length&&v.data.every(x=>x.actualizado)){
+    const q=await sb.from('publicaciones').select('clave,actualizado').in('clave',claves);
+    if(q.error) return v;
+    const tengo=Object.fromEntries(v.data.map(x=>[x.clave,x.actualizado]));
+    faltan=(q.data||[]).filter(x=>tengo[x.clave]!==x.actualizado).map(x=>x.clave);
+    if(!faltan.length) return v;
+  }
+  const r=await sb.from('publicaciones').select('clave,datos,actualizado').in('clave',faltan);   // 2.70: historial y alertas se piden aparte
+  if(r.error||faltan===claves) return r;
+  const m=new Map(v.data.map(x=>[x.clave,x])); for(const x of r.data||[]) m.set(x.clave,x);
+  return {data:[...m.values()],error:null};
 }
 let reintento;
 function listoParaVer(ok){
@@ -696,30 +731,35 @@ function listoParaVer(ok){
   $('splashTxt').textContent=navigator.onLine?'No se pudo conectar. Reintentando…':'Sin señal. Se carga solo cuando vuelva.';
   clearTimeout(reintento); reintento=setTimeout(cargar,4000);
 }
-async function cargarYa(){
+async function cargarYa(partes){
   const uidCarga=S.uid;
   try{
+    if(crudo.uid!==S.uid) crudo={uid:S.uid, en:0};
+    const completa=!crudo.en||Date.now()-crudo.en>COMPLETA_MS;
+    // ¿se pide esta tabla ahora, o vale lo que ya se tiene?
+    const si=(clave,tabla,pedir)=>(completa||!partes||partes.includes(tabla)||!crudo[clave]||crudo[clave].error)?pedir():Promise.resolve(crudo[clave]);
     const desdeReg=new Date(Date.now()-45*86400000).toISOString().slice(0,10);
     const [o,t,tc,pb,rg,es,np,tm,ct,pdic,pv] = await Promise.all([
-      todo(()=>sb.from('ordenes').select('*').like('id','OS-%').order('id')),
-      todo(()=>sb.from('trabajos').select('*').like('orden_id','OS-%').order('criticidad',{ascending:false}).order('id')),
-      sb.from('tecnicos').select('*'),
-      sb.from('publicaciones').select('clave,datos,actualizado').in('clave',['plan','planes','flota','aceite']),   // 2.70: historial y alertas se piden aparte
-      sb.from('registros').select('*').gte('fecha',desdeReg).order('creado_en',{ascending:false}).limit(500),
-      sb.from('estadias').select('*').eq('activo',true),
+      si('o','ordenes',()=>porCambios('o',()=>sb.from('ordenes').select('*').like('id','OS-%').order('id'),(a,b)=>a.id<b.id?-1:1,completa)),
+      si('t','trabajos',()=>porCambios('t',()=>sb.from('trabajos').select('*').like('orden_id','OS-%').order('criticidad',{ascending:false}).order('id'),(a,b)=>(b.criticidad||0)-(a.criticidad||0)||(a.id<b.id?-1:1),completa)),
+      si('tc','tecnicos',()=>sb.from('tecnicos').select('*')),
+      si('pb','publicaciones',()=>paquetes(['plan','planes','flota','aceite'],completa)),
+      si('rg','registros',()=>sb.from('registros').select('*').gte('fecha',desdeReg).order('creado_en',{ascending:false}).limit(500)),
+      si('es','estadias',()=>sb.from('estadias').select('*').eq('activo',true)),
       // 2.58: notas del administrador en el plan (la nube solo se las da a los administradores).
-      sb.from('notas_plan').select('fecha,placa,nota').gte('fecha',new Date(Date.now()-21*86400000).toISOString().slice(0,10)),
+      si('np','notas_plan',()=>sb.from('notas_plan').select('fecha,placa,nota').gte('fecha',new Date(Date.now()-21*86400000).toISOString().slice(0,10))),
       // 2.66: entradas y salidas del taller (si la nube aún no tiene el paso 13, queda vacío)
       // 2.74: quien tiene la vista simple (Bryan, Roy) no usa Taller: no se le baja
-      simple()?Promise.resolve({data:[],error:null}):sb.from('taller_movimientos').select('*').or(`salio_en.is.null,entro_en.gte."${new Date(Date.now()-30*86400000).toISOString()}"`).order('entro_en',{ascending:false}).limit(400),
+      simple()?Promise.resolve({data:[],error:null}):si('tm','taller_movimientos',()=>sb.from('taller_movimientos').select('*').or(`salio_en.is.null,entro_en.gte."${new Date(Date.now()-30*86400000).toISOString()}"`).order('entro_en',{ascending:false}).limit(400)),
       // 2.72: cotizaciones (si la nube aún no tiene el paso 17, la pestaña no aparece)
-      sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300),
+      si('ct','cotizaciones',()=>sb.from('cotizaciones').select('*').order('creado_en',{ascending:false}).limit(300)),
       // 2.78: lo que el administrador dictó para el plan (la nube solo se lo da a los administradores)
-      sb.from('planes_dictados').select('id,fecha,texto,estado,resultado,creado_nombre,creado_en,armado_en').order('id',{ascending:false}).limit(5),
+      si('pdic','planes_dictados',()=>sb.from('planes_dictados').select('id,fecha,texto,estado,resultado,creado_nombre,creado_en,armado_en').order('id',{ascending:false}).limit(5)),
       // 2.91: preventivos finalizados en el celular (si la nube aún no tiene el paso 25, no aparece el botón)
-      simple()?Promise.resolve({data:[],error:{}}):sb.from('preventivos').select('*').gte('fecha',new Date(Date.now()-60*86400000).toISOString().slice(0,10)).order('creado_en',{ascending:false}).limit(400)]);
+      simple()?Promise.resolve({data:[],error:{}}):si('pv','preventivos',()=>sb.from('preventivos').select('*').gte('fecha',new Date(Date.now()-60*86400000).toISOString().slice(0,10)).order('creado_en',{ascending:false}).limit(400))]);
     if(o.error||t.error||tc.error) throw (o.error||t.error||tc.error);
     if(uidCarga!==S.uid) return;                       // cambió de usuario mientras cargaba
+    crudo={uid:S.uid, en:completa?Date.now():crudo.en, o,t,tc,pb,rg,es,np,tm,ct,pdic,pv}; cargadoAl=Date.now();
     S.ord=o.data||[]; S.trab=t.data||[];
     const tecs=tc.data||[]; S.tec=Object.fromEntries(tecs.map(x=>[x.id,x.nombre]));
     S.tecs=tecs; S.me=tecs.find(x=>x.id===S.uid)||null;
@@ -776,9 +816,18 @@ async function firmarFotos(){
   try{ const { data } = await sb.storage.from('evidencias').createSignedUrls(faltan, 3600);
     (data||[]).forEach(d=>{ if(d.signedUrl) S.urls[d.path]=d.signedUrl; }); }catch(_){}
 }
-let recarga, sondeo;
+let recarga, sondeo, cambiadas=new Set(), enVivo=false, cargadoAl=0;
+// 2.99: con el aviso en vivo no hace falta preguntar cada 30 s; se revisa cada 3 min por si acaso.
+// Sin aviso en vivo, cada 30 s como antes. Con la página tapada o el celular bloqueado, no gasta datos.
+function sondear(){
+  enviarCola();
+  if(document.hidden||Date.now()-cargadoAl<(enVivo?180000:25000)) return;
+  cargar();
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&S.listo&&S.uid&&Date.now()-cargadoAl>25000) cargar(); });
 function suscribir(){
-  const pronto=()=>{ clearTimeout(recarga); recarga=setTimeout(cargar,500); };
+  const pronto=ev=>{ cambiadas.add(ev.table); if(ev.table==='trabajos') cambiadas.add('ordenes');
+    clearTimeout(recarga); recarga=setTimeout(()=>{ const p=[...cambiadas]; cambiadas.clear(); cargar(p); },500); };
   sb.channel('cambios')
     .on('postgres_changes',{event:'*',schema:'public',table:'trabajos'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'ordenes'},pronto)
@@ -790,8 +839,9 @@ function suscribir(){
     .on('postgres_changes',{event:'*',schema:'public',table:'cotizaciones'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'planes_dictados'},pronto)
     .on('postgres_changes',{event:'*',schema:'public',table:'preventivos'},pronto)
-    .subscribe(st=>{ if(st==='SUBSCRIBED') live(true,'En vivo'); });
-  clearInterval(sondeo); sondeo=setInterval(()=>{ cargar(); enviarCola(); }, 30000);
+    .subscribe(st=>{ const antes=enVivo; enVivo=st==='SUBSCRIBED'; if(!enVivo) return;
+      live(true,'En vivo'); if(!antes&&Date.now()-cargadoAl>5000) cargar(); });      // volvió el aviso: lo que se perdió
+  clearInterval(sondeo); sondeo=setInterval(sondear, 30000);
 }
 addEventListener('online',()=>{ $('offline').hidden=true; cargar(); enviarCola(); });
 addEventListener('offline',()=>{ $('offline').hidden=false; live(false,'Sin señal'); });
@@ -2134,7 +2184,8 @@ async function cargarTaller(){
   try{
     const [es,tm]=await Promise.all([sb.from('estadias').select('*').eq('activo',true),
       sb.from('taller_movimientos').select('*').or(`salio_en.is.null,entro_en.gte."${new Date(Date.now()-30*86400000).toISOString()}"`).order('entro_en',{ascending:false}).limit(400)]);
-    if(!es.error) S.est=es.data||[]; S.mov=(tm&&!tm.error)?(tm.data||[]):S.mov;
+    if(!es.error){ S.est=es.data||[]; if(crudo.uid===S.uid) crudo.es=es; }
+    S.mov=(tm&&!tm.error)?(tm.data||[]):S.mov; if(tm&&!tm.error&&crudo.uid===S.uid) crudo.tm=tm;
   }catch(_){}
   render();
 }
