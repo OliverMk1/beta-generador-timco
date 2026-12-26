@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ir/nFlCXdOCfXvNdvQ3/fsmzeR4UkcshrdJROFqyLhQ=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oD2mlBOl3gD3nd0AXjygT2I0rw0p2QH3fsTIpJPHaEU=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -3028,7 +3028,7 @@ async function entregarPDF(oid, compartir, btn, armada){
 
 // ---------- 2.92 · Órdenes por lote ----------
 // El administrador pega varias placas y elige especialidades. La nube hace todo en una sola llamada:
-// suma a la orden abierta, saca una nueva o no hace nada si no hay pendientes (nunca en blanco).
+// suma a la orden abierta o saca una nueva; 2.103: sin pendientes sale en blanco si así se marca.
 // «Que se actualicen solas»: todo pendiente nuevo de esa placa y especialidad entra solo a la orden.
 const PLACA_RX=/\b([A-Z0-9]{3})[\s-]?(\d{3})\b/g;
 function leerPlacas(t){
@@ -3040,20 +3040,21 @@ function abrirLote(){
   if(!esAdm()) return;
   S.lote={cats:new Set(), auto:true};
   if(!S.pend||Date.now()-(S.pendAl||0)>60000) cargarPend().then(()=>{ if(!$('shX').hidden&&$('lPrev')) pintarLote(); });
-  hojaSimple('Órdenes por lote', `<p class="sub" style="margin:0">Pega las placas (una por línea, con comas o espacios) y elige las especialidades. Si la placa ya tiene una orden abierta de esa especialidad, los pendientes nuevos se suman a esa orden; si no tiene pendientes, no se genera nada.</p>
+  hojaSimple('Órdenes por lote', `<p class="sub" style="margin:0">Pega las placas (una por línea, con comas o espacios) y elige las especialidades. Si la placa ya tiene una orden abierta de esa especialidad, los pendientes nuevos se suman a esa orden; si no tiene pendientes, sale en blanco para llenarla a mano.</p>
     <div><label class="lb" for="lPl">Placas</label><textarea id="lPl" placeholder="BAI-908&#10;C6T-993, D9M-290" style="min-height:110px"></textarea><span class="meta" id="lPlN"></span></div>
     <div><label class="lb">Especialidades</label><div class="chips" id="lCats" style="flex-wrap:wrap">${Object.entries(CAT).map(([k,v])=>`<button type="button" class="chip" data-lc="${k}" aria-pressed="false">${v}</button>`).join('')}<button type="button" class="chip" data-lc="*">Todas</button></div></div>
     <label class="chip" style="display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:10px 12px;white-space:normal"><input type="checkbox" id="lAuto" checked style="width:20px;height:20px;flex:none"> <span><b>Que se actualicen solas</b><br><span class="sub">Si aparece un pendiente nuevo de esa placa y especialidad, entra solo a la orden mientras siga abierta.</span></span></label>
+    <label class="chip" style="display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:10px 12px;white-space:normal"><input type="checkbox" id="lVac" checked style="width:20px;height:20px;flex:none"> <span><b>Generar también las vacías</b><br><span class="sub">La especialidad sin pendientes sale en blanco, para anotar lo que se haga.</span></span></label>
     <div id="lPrev"></div>`, async()=>{
       const placas=leerPlacas($('lPl').value), esps=[...S.lote.cats].map(k=>CAT[k]||k);
       if(!placas.length) throw new Error('FALTA_PLACA'); if(!esps.length) throw new Error('FALTA_ESPECIALIDAD');
       $('xOk').textContent='Generando…';
-      const q=await sb.rpc('generar_ordenes_lote',{p_placas:placas, p_especialidades:esps, p_auto:$('lAuto').checked});
+      const q=await sb.rpc('generar_ordenes_lote',{p_placas:placas, p_especialidades:esps, p_auto:$('lAuto').checked, p_vacias:$('lVac').checked?vaciasLote(placas):{}});
       if(q.error) throw q.error;
       await cargar(); S.pendAl=0; cargarPend();
       const items=(q.data&&q.data.items)||[]; setTimeout(()=>resultadoLote(items),0);   // la hoja del lote se cierra primero
     }, 'Generar');
-  $('lPl').oninput=pintarLote; $('lAuto').onchange=pintarLote;
+  $('lPl').oninput=pintarLote; $('lAuto').onchange=pintarLote; $('lVac').onchange=pintarLote;
   $('lCats').onclick=e=>{ const b=e.target.closest('[data-lc]'); if(!b) return; const k=b.dataset.lc;
     if(k==='*'){ const todas=S.lote.cats.size===Object.keys(CAT).length; S.lote.cats=new Set(todas?[]:Object.keys(CAT)); }
     else S.lote.cats.has(k)?S.lote.cats.delete(k):S.lote.cats.add(k);
@@ -3061,6 +3062,8 @@ function abrirLote(){
     pintarLote(); };
   pintarLote(); setTimeout(()=>$('lPl').focus(),50);
 }
+// las placas de la flota que pueden salir en blanco, con lo que son (una placa mal escrita no saca nada)
+const vaciasLote = placas => Object.fromEntries(placas.filter(p=>p in S.flota).map(p=>[p,S.flota[p]==='C'?'CARRETA':'TRACTO']));
 function pintarLote(){
   const el=$('lPrev'); if(!el) return;
   const placas=leerPlacas($('lPl').value), cats=[...S.lote.cats];
@@ -3068,23 +3071,23 @@ function pintarLote(){
   $('lPlN').textContent=placas.length?`${placas.length} placa(s)${raras.length?' · no están en la flota: '+raras.join(', '):''}`:'';
   if(!placas.length||!cats.length){ el.innerHTML=''; $('xOk').textContent='Generar'; return; }
   if(!S.pend){ el.innerHTML=esqueleto(2,'Cargando los pendientes…'); return; }
-  let nuevas=0, sumas=0, filas='';
+  let nuevas=0, sumas=0, blancas=0, filas=''; const vac=$('lVac').checked?vaciasLote(placas):{};
   for(const p of placas) for(const c of cats){
     const ps=S.pend.filter(x=>x.placa===p&&x.estado==='ABIERTO'&&catDeEsp(x.especialidad)===c);
     const ab=S.ord.find(o=>o.placa===p&&!CERRADAS.includes(o.estado)&&catDeEsp(o.especialidad)===c);
-    const txt=ab?(ps.length?`se suman ${ps.length} a <b>${esc(ab.id)}</b>`:`<b>${esc(ab.id)}</b> ya está al día`):ps.length?`<b>orden nueva</b> con ${ps.length} trabajo(s)`:'sin pendientes · no se genera';
-    if(ab&&ps.length) sumas++; else if(!ab&&ps.length) nuevas++;
+    const txt=ab?(ps.length?`se suman ${ps.length} a <b>${esc(ab.id)}</b>`:`<b>${esc(ab.id)}</b> ya está al día`):ps.length?`<b>orden nueva</b> con ${ps.length} trabajo(s)`:vac[p]?'sin pendientes · sale <b>en blanco</b>':'sin pendientes · no se genera';
+    if(ab&&ps.length) sumas++; else if(!ab&&ps.length) nuevas++; else if(!ab&&vac[p]) blancas++;
     filas+=`<div class="per"><b><span class="plate" style="font-size:12px">${esc(p)}</span> ${esc(CAT[c]||c)}</b><span class="meta">${txt}</span></div>`;
   }
   el.innerHTML=`<label class="lb">Vista previa</label><div class="orden" style="max-height:38vh;overflow:auto">${filas}</div>`;
-  $('xOk').textContent=nuevas||sumas?`Generar (${nuevas} nueva(s)${sumas?', '+sumas+' actualizada(s)':''})`:'Generar';
+  $('xOk').textContent=nuevas||sumas||blancas?`Generar (${nuevas} nueva(s)${blancas?', '+blancas+' en blanco':''}${sumas?', '+sumas+' actualizada(s)':''})`:'Generar';
 }
 function resultadoLote(items){
   const nom={NUEVA:'Orden nueva',SUMADA:'Se le sumaron',AL_DIA:'Ya estaba al día',SIN_PENDIENTES:'Sin pendientes'};
   const conOrden=items.filter(x=>x.orden&&(x.accion==='NUEVA'||x.accion==='SUMADA'));
   hojaSimple('Órdenes por lote · listo', `<div class="gen-ok">${conOrden.filter(x=>x.accion==='NUEVA').length} orden(es) nueva(s) · ${conOrden.filter(x=>x.accion==='SUMADA').length} actualizada(s)</div>
     <div class="orden">${items.map(x=>`<div class="per"><b><span class="plate" style="font-size:12px">${esc(x.placa)}</span> ${esc(x.especialidad)}</b>
-      <span class="meta">${esc(nom[x.accion]||x.accion)}${x.trabajos?' · '+x.trabajos+' trabajo(s)':''}</span>
+      <span class="meta">${esc(nom[x.accion]||x.accion)}${x.trabajos?' · '+x.trabajos+' trabajo(s)':x.accion==='NUEVA'?' · en blanco':''}</span>
       ${x.orden?`<small>${esc(x.orden)} ${x.accion!=='SIN_PENDIENTES'?`<button type="button" class="btn sm" data-lpdf="${esc(x.orden)}">PDF</button>`:''}</small>`:''}</div>`).join('')}</div>`, async()=>{}, 'Listo');
   $('shX').querySelector('.sheet').addEventListener('click',e=>{ const b=e.target.closest('[data-lpdf]'); if(b) entregarPDF(b.dataset.lpdf, false, b); });
 }
