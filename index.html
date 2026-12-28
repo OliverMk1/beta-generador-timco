@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-oD2mlBOl3gD3nd0AXjygT2I0rw0p2QH3fsTIpJPHaEU=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nRFIfaEU0uv3Mgtig0Idyc2sATGwvbtE26uuBZad1vg=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -1132,8 +1132,27 @@ function item(t, cola){
 $('bOrd').addEventListener('input',e=>{ S.bOrd=e.target.value; pintarOrdenes(); });
 
 // ---------- Aceite ----------
+// 2.107: Thermo King, solo para ver: lo que dice el cuadro de Frank, sin semáforo ni finalizar.
+const horas=n=>n==null?'—':`${miles(n)} h`;
+const aceTabs=A=>A&&A.tk?`<div class="chips" role="group" aria-label="Tipo de aceite" style="margin-bottom:10px"><button class="chip" data-acev="motor" aria-pressed="${S.aceV!=='tk'}">Motor</button><button class="chip" data-acev="tk" aria-pressed="${S.aceV==='tk'}">Thermo King<span class="n">${A.tk.u.length}</span></button></div>`:'';
+function pintarThermo(A, el){
+  const b=sinT(S.bAce), us=A.tk.u.filter(u=>!b||sinT(u.p).includes(b));
+  const vieja=u=>{ if(!u.bf) return ''; const d=Math.round((Date.now()-new Date(u.bf+'T00:00:00'))/864e5); return d>15?` · hace ${d} días`:''; };
+  let h=aceTabs(A)+`<h2 class="sec">Aceite del Thermo King</h2><p class="sub">Actualizado el ${esc(dia(A.tk.gen))}. Horas de motor. Es referencial: el horómetro sale del abastecimiento y en algunas unidades falla.</p>
+    <input type="search" class="buscar" id="bAce" placeholder="Buscar placa del furgón" aria-label="Buscar placa del furgón" value="${esc(S.bAce)}"><div class="list">`;
+  h+=us.length?us.map(u=>`<article class="orden tk"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
+      <span class="ot"><b>${u.nt?esc(u.nt):u.d==null?'Sin diferencia':`${esc(horas(u.d))} desde el cambio`}</b>
+      <small class="ucambio">Último cambio: ${u.ue==='ok'&&u.uh!=null?`<b>${esc(horas(u.uh))}</b>`:`<b style="color:var(--warn)">${u.ue==='ambiguo'?'Ambiguo':'Indeterminado'}</b>${u.uh!=null?` (${esc(horas(u.uh))})`:''}`}${u.uf?` · ${esc(fechaC(u.uf))}`:''}</small>
+      <small class="ucambio">Actual: <b>${esc(horas(u.b))}</b>${u.bf?` al ${esc(fechaC(u.bf))}${esc(vieja(u))}`:''}</small>
+      <small class="ucambio">Estimado al cambiar: <b>${esc(horas(u.c))}</b>${u.fr?` · cada ${esc(horas(u.fr))}`:''}</small>
+      ${u.nt&&u.d!=null?`<small class="ucambio">Diferencia: <b>${esc(horas(u.d))}</b></small>`:''}${u.av?`<small style="color:var(--warn)">${esc(u.av)}</small>`:''}</span></div></article>`).join('')
+    :`<div class="empty"><b>Nada por aquí</b>Ningún furgón coincide.</div>`;
+  el.innerHTML=h+`</div>`;
+  const inp=$('bAce'); inp.oninput=e=>{ S.bAce=e.target.value; const pos=e.target.selectionStart; pintarAceite(); const n=$('bAce'); n.focus(); n.setSelectionRange(pos,pos); };
+}
 function pintarAceite(){
   const A=S.ace, el=$('pAce');
+  if(A&&A.tk&&S.aceV==='tk') return pintarThermo(A, el);
   if(!A){ el.innerHTML=`<div class="empty"><b>Sin status de aceite</b>Cuando Frank lo publique desde la PC aparece aquí.</div>`; return; }
   const b=sinT(S.bAce);
   let us=A.u.filter(u=>(!S.semAce||u.s===S.semAce)&&(!b||sinT(u.p).includes(b)||sinT(u.op).includes(b)));
@@ -1141,7 +1160,7 @@ function pintarAceite(){
   const camb=u=>!!prevDe(u.p, A).valMotor;
   us.sort((x,y)=>camb(x)-camb(y)||SEM_ORDEN.indexOf(x.s)-SEM_ORDEN.indexOf(y.s)||(y.pc||0)-(x.pc||0));
   const R=A.res||{};
-  let h=prevCabecera()+`<h2 class="sec">Status de aceite${A.sem?` · semana ${esc(A.sem)}`:''}</h2>${A.gen?`<p class="sub">Calculado el ${esc(dia(A.gen))}</p>`:''}
+  let h=aceTabs(A)+prevCabecera()+`<h2 class="sec">Status de aceite${A.sem?` · semana ${esc(A.sem)}`:''}</h2>${A.gen?`<p class="sub">Calculado el ${esc(dia(A.gen))}</p>`:''}
     <div class="kpis"><div class="kpi rojo"><b>${R.v||0}</b><span>vencidos</span></div><div class="kpi rojo"><b>${R.c||0}</b><span>críticos</span></div>
     <div class="kpi"><b>${R.x||0}</b><span>próximos</span></div><div class="kpi"><b>${R.ok||0}</b><span>al día</span></div></div>
     <input type="search" class="buscar" id="bAce" placeholder="Buscar placa u operación" aria-label="Buscar placa u operación" value="${esc(S.bAce)}">
@@ -2415,6 +2434,7 @@ document.addEventListener('click',e=>{
   else if(b.dataset.ir){ S.open.add(b.dataset.ir); S.bOrd=''; $('bOrd').value=''; S.esp='TODAS'; irA('ord');
                          const a=$('o-'+b.dataset.ir); if(a) a.scrollIntoView({block:'start'}); }
   else if(b.dataset.esp){ S.esp=b.dataset.esp; pintarOrdenes(); }
+  else if(b.dataset.acev!==undefined){ S.aceV=b.dataset.acev; S.bAce=''; pintarAceite(); }
   else if(b.dataset.sem!==undefined && b.classList.contains('chip')){ S.semAce=b.dataset.sem; pintarAceite(); }
   else if(b.dataset.hist!==undefined){ const v=b.dataset.hist; S.histElegido=true; S.histReal=v==='2'||v==='3'; S.histTodos=v==='1'; S.histInf=v==='4';
     if(v==='3'){ S.rPer='todo'; S.rAnio=''; S.rFoto=false; S.rDia=''; S.rTope=60; } else if(v==='2'&&S.rPer==='todo'){ S.rPer=60; S.rTope=60; } pintarHist(); }
