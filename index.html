@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kItdUKRYnG4x672ri3m8YuBsjzbZYR1Pw2YNzzazdBI=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NRSWeUAxyG3LkoyiSBMoGea5j5cqnnY+ucc4BJpWGJk=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -1018,7 +1018,7 @@ function unidad(u, ws, grupo, abierta){
   const est=S.est.find(e=>e.placa===u.p), a=cuenta(ws);
   return `<article class="orden${abierta?' mia':''}"><button class="ohead" data-u="${esc(k)}" data-ab="${abierta?1:''}" aria-expanded="${op}">
     <span class="plate">${esc(u.p)}</span>
-    <span class="ot"><b>${esc(u.ti||'')}</b><small>${ws.length} trabajo(s)${u.c?` · <span style="color:var(--crit)">${u.c} críticos</span>`:''}${u.ac==='VENCIDO'||u.ac==='CRITICO'?` · aceite ${esc((SEM[u.ac]||u.ac).toLowerCase())}`:''}</small>${(u.as||[]).length||est?`<span class="meta" style="margin-top:4px">${(u.as||[]).map(x=>`<span class="pill tec${esYo(x)?' yo':''}">${esc(x)}</span>`).join(' ')}${est?`<span class="dias">${diasDesde(est.desde)} días en taller</span>`:''}</span>`:''}</span>
+    <span class="ot"><b>${esc(u.ti||'')}</b><small>${ws.length} trabajo(s)${u.c?` · <span style="color:var(--crit)">${u.c} críticos</span>`:''}${(u.ac==='VENCIDO'||u.ac==='CRITICO')&&!prevDe(u.p,S.ace).valMotor?` · aceite ${esc((SEM[u.ac]||u.ac).toLowerCase())}`:''}</small>${(u.as||[]).length||est?`<span class="meta" style="margin-top:4px">${(u.as||[]).map(x=>`<span class="pill tec${esYo(x)?' yo':''}">${esc(x)}</span>`).join(' ')}${est?`<span class="dias">${diasDesde(est.desde)} días en taller</span>`:''}</span>`:''}</span>
     <span class="prog">${a.t?`${a.h}/${a.t}`:''}</span></button>
     ${notaU(u.p,op)}
     ${op?`${ord?`<div class="item"><span></span><div class="ib"><button class="btn sm primary" data-ir="${esc(ord.id)}">Abrir ${esc(ord.id)} para cerrar</button></div></div>`:''}
@@ -1166,22 +1166,23 @@ function pintarAceite(){
   if(A&&A.tk&&S.aceV==='tk') return pintarThermo(A, el);
   if(!A){ el.innerHTML=`<div class="empty"><b>Sin status de aceite</b>Cuando Frank lo publique desde la PC aparece aquí.</div>`; return; }
   const b=sinT(S.bAce);
-  let us=A.u.filter(u=>(!S.semAce||u.s===S.semAce)&&(!b||sinT(u.p).includes(b)||sinT(u.op).includes(b)));
+  let us=A.u.filter(u=>(!S.semAce||(prevDe(u.p,A).valMotor?'CAMBIADO':u.s)===S.semAce)&&(!b||sinT(u.p).includes(b)||sinT(u.op).includes(b)));
   // 2.96: la que ya tuvo su cambio (preventivo validado que el status aún no toma) baja al final como «Cambiado»
-  const camb=u=>!!prevDe(u.p, A).valMotor;
+  const camb=u=>!!prevDe(u.p, A).valMotor, st=u=>camb(u)?'CAMBIADO':u.s;      // 2.109: lo cambiado ya no cuenta como vencido
   us.sort((x,y)=>camb(x)-camb(y)||SEM_ORDEN.indexOf(x.s)-SEM_ORDEN.indexOf(y.s)||(y.pc||0)-(x.pc||0));
-  const R=A.res||{};
+  const cu=s=>A.u.filter(u=>st(u)===s).length, ya=A.u.filter(camb), R={v:cu('VENCIDO'), c:cu('CRITICO'), x:cu('PROXIMO'), ok:cu('OK')+ya.length};
+  const aviso=ya.length?`<div class="note"><b>Ya cambiadas, no repetir:</b> ${ya.map(u=>{ const v=prevDe(u.p,A).valMotor; return `${esc(u.p)} (${esc(dia(v.fecha))}, ${esc(v.creado_por_nombre||'')})`; }).join(' · ')}. Faltan confirmarse en el próximo status.</div>`:'';
   let h=aceTabs(A)+prevCabecera()+`<h2 class="sec">Status de aceite${A.sem?` · semana ${esc(A.sem)}`:''}</h2>${A.gen?`<p class="sub">Calculado el ${esc(dia(A.gen))}</p>`:''}
     <div class="kpis"><div class="kpi rojo"><b>${R.v||0}</b><span>vencidos</span></div><div class="kpi rojo"><b>${R.c||0}</b><span>críticos</span></div>
     <div class="kpi"><b>${R.x||0}</b><span>próximos</span></div><div class="kpi"><b>${R.ok||0}</b><span>al día</span></div></div>
-    <input type="search" class="buscar" id="bAce" placeholder="Buscar placa u operación" aria-label="Buscar placa u operación" value="${esc(S.bAce)}">
-    <div class="bar2"><div class="chips">`+['',...SEM_ORDEN].filter(s=>!s||A.u.some(u=>u.s===s)).map(s=>`<button class="chip" data-sem="${esc(s)}" aria-pressed="${S.semAce===s}">${s?esc(SEM[s]||s):'Todas'}<span class="n">${s?A.u.filter(u=>u.s===s).length:A.u.length}</span></button>`).join('')+`</div></div><div class="list">`;
+    ${aviso}<input type="search" class="buscar" id="bAce" placeholder="Buscar placa u operación" aria-label="Buscar placa u operación" value="${esc(S.bAce)}">
+    <div class="bar2"><div class="chips">`+['',...SEM_ORDEN,'CAMBIADO'].filter(s=>!s||cu(s)).map(s=>`<button class="chip" data-sem="${esc(s)}" aria-pressed="${S.semAce===s}">${s==='CAMBIADO'?'Ya cambiadas':s?esc(SEM[s]||s):'Todas'}<span class="n">${s?cu(s):A.u.length}</span></button>`).join('')+`</div></div><div class="list">`;
   const color = s => s==='VENCIDO'||s==='CRITICO' ? 'var(--crit)' : s==='PROXIMO' ? 'var(--warn)' : s==='OK' ? 'var(--ok)' : 'var(--muted)';
   h+= us.length ? us.map(u=>{ const pv=prevDe(u.p, A), pct=pv.valMotor?0:Math.max(0,Math.min(100,Math.round(u.pc||0)));
     const falta=pv.valMotor?`cambiado el ${dia(pv.valMotor.fecha)} · se recalcula en el próximo status`:u.r==null?'':(u.r<0?`pasada por ${miles(Math.abs(u.r))} km`:`le quedan ${miles(u.r)} km`);
     return `<article class="orden ace-${pv.valMotor?'OK':clsSem(u.s)}"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
-      <span class="ot"><b>${esc(u.op||'Sin operación')}</b><small>${esc(falta)}${u.py?` · toca ${esc(dia(u.py))}`:''}</small>
-      <small class="ucambio">🛢️ Último cambio: ${u.uf?`<b>${esc(fechaC(u.uf))}</b>`:'sin fecha'}${u.uk!=null?` · <b>${esc(miles(u.uk))} km</b>`:''}${u.km!=null?` · hoy ≈ ${esc(miles(u.km))} km`:''}</small>
+      <span class="ot"><b>${esc(u.op||'Sin operación')}</b><small>${esc(falta)}${u.py&&!pv.valMotor?` · toca ${esc(dia(u.py))}`:''}</small>
+      <small class="ucambio">🛢️ Último cambio: ${pv.valMotor?`<b>${esc(fechaC(pv.valMotor.fecha))}</b> · ${pv.valMotor.km_no_marca||pv.valMotor.km==null?'el tablero no marca':`<b>${esc(miles(pv.valMotor.km))} km</b>`} · por confirmar`:u.uf?`<b>${esc(fechaC(u.uf))}</b>`:'sin fecha'}${u.uk!=null&&!pv.valMotor?` · <b>${esc(miles(u.uk))} km</b>`:''}${u.km!=null?` · hoy ≈ ${esc(miles(u.km))} km`:''}</small>
       <div class="vida"><i style="width:${pct}%;background:${color(u.s)}"></i></div></span>
       ${pv.valMotor?`<span class="pill s-OK">Cambiado</span>`:`<span class="pill s-${esc(u.s==='SIN DATO'||u.s==='INOPERATIVA'?'SIN':u.s)}">${esc(SEM[u.s]||u.s||'')}</span>`}</div>${prevLinea(u.p, pv)}</article>`; }).join('')
     : `<div class="empty"><b>Nada por aquí</b>Ninguna unidad coincide.</div>`;
@@ -1758,7 +1759,9 @@ function prevDe(placa, A){
   // Validado y el status todavía no lo tomó: para todos la unidad ya está cambiada (0 %, estimado).
   const pendiente=p=>!p.status_estado||(p.status_estado==='APLICADO'&&gen<String(p.status_en||'').slice(0,10));
   const val=ps.filter(p=>p.estado==='VALIDADO').sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
-  const valMotor=val.find(p=>p.motor&&p.status_estado!=='OBSERVADO'&&p.status_estado!=='DUPLICADO'&&pendiente(p));
+  let valMotor=val.find(p=>p.motor&&p.status_estado!=='OBSERVADO'&&p.status_estado!=='DUPLICADO'&&pendiente(p));
+  // la vista simple no baja los preventivos: usa lo que ya vino marcado desde la PC
+  if(!valMotor&&S.prev===null){ const u=((A&&A.u)||[]).find(x=>x.p===placa); if(u&&u.cc) valMotor={placa, fecha:u.cc[0], creado_por_nombre:u.cc[1], km:u.uk, km_no_marca:u.uk==null, motor:true}; }
   return {ps, abiertos, val, valMotor, pendiente};
 }
 function prevLinea(placa, pv){
@@ -1774,7 +1777,7 @@ function prevLinea(placa, pv){
   if(v&&esAdm()&&!v.status_estado) h+=`<div class="chips"><button class="chip" data-pva="${esc(v.id)}">✖ Anular (mal registrado)</button></div>`;
   const mio=pv.abiertos.find(p=>p.creado_por===S.uid);
   const ambos=pv.abiertos.some(p=>p.motor)&&pv.abiertos.some(p=>p.caja||p.corona);
-  h+=`<div class="chips">${ambos?'':`<button class="chip" data-pvf="${esc(placa)}">Finalizar preventivo</button>`}${mio?`<button class="chip" data-pvp="${esc(placa)}">+ Pendiente encontrado</button>`:''}</div>`;
+  h+=`<div class="chips">${ambos?'':`<button class="chip" data-pvf="${esc(placa)}">${pv.valMotor?'Registrar otro (caja, corona o repetido)':'Finalizar preventivo'}</button>`}${mio?`<button class="chip" data-pvp="${esc(placa)}">+ Pendiente encontrado</button>`:''}</div>`;
   return `<div class="ib" style="padding:0 12px 10px">${h}</div>`;
 }
 // 2.98.1: las fotos del preventivo (primero el tablero) y el control del kilometraje, en todas partes
@@ -1819,7 +1822,7 @@ function prevCabecera(){
 function abrirPreventivo(placa){
   if(S.prev===null) return toast('Falta activar los preventivos en la nube (lo hace Frank desde la PC).');
   const pl=(placa||'').trim();
-  const cuerpo=`${pl?'':`<div><label class="lb" for="pvPl">Placa</label><input type="text" id="pvPl" list="dlFlota" autocomplete="off" required></div>`}
+  const cuerpo=`<div class="note" id="pvYa" hidden></div>${pl?'':`<div><label class="lb" for="pvPl">Placa</label><input type="text" id="pvPl" list="dlFlota" autocomplete="off" required></div>`}
     <div><label class="lb">Tipo de mantenimiento</label><div class="chips">${Object.keys(TIPOS_PREV).map(k=>`<button type="button" class="chip" data-pvt="${k}" aria-pressed="false">${k}</button>`).join('')}</div><p class="sub" id="pvTd" style="margin:4px 0 0">Elige S, M o L.</p></div>
     <div><label class="lb">Qué se cambió</label><div class="chips"><label class="chip"><input type="checkbox" id="pvMo"> Aceite de motor</label><label class="chip"><input type="checkbox" id="pvCa"> Caja</label><label class="chip"><input type="checkbox" id="pvCo"> Corona</label></div></div>
     <div><label class="lb" for="pvFe">Fecha del servicio</label><input type="date" id="pvFe" value="${hoyISO()}" max="${hoyISO()}"></div>
@@ -1869,7 +1872,9 @@ function abrirPreventivo(placa){
   });
   S.x.max=19; S.x.tab=null; S.x.tabRuta=null; S.x.rutas=null; S.x.tipo=''; S.x.t=Date.now(); S.x.prevOk=false; S.x.conPend=false; S.x.pends=[];
   const placaAct=()=>(pl||(($('pvPl')||{}).value||'')).trim().toUpperCase();
-  const verKm=()=>{ const el=$('pvKe'), nm=$('pvNm').checked; $('pvKm').disabled=nm;
+  const verYa=()=>{ const v=(S.prev||[]).filter(p=>p.placa===placaAct()&&p.motor&&p.estado==='VALIDADO'&&diasDesde(p.fecha)<=15).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))[0], e=$('pvYa');
+    e.hidden=!v; if(v) e.innerHTML=`<b>Ojo: a ${esc(v.placa)} ya se le cambió el aceite de motor</b> el ${esc(dia(v.fecha))} (${esc(v.creado_por_nombre||'')}). Sigue solo si es caja o corona, o si de verdad se volvió a cambiar.`; };
+  const verKm=()=>{ verYa(); const el=$('pvKe'), nm=$('pvNm').checked; $('pvKm').disabled=nm;
     const km=parseFloat($('pvKm').value), ke=kmEsperado(placaAct(), $('pvFe').value||hoyISO());
     if(nm){ el.textContent='Se registra por fecha; la foto del tablero es obligatoria.'; el.style.color=''; return; }
     if(ke==null){ el.textContent=''; return; }
@@ -3027,7 +3032,9 @@ async function armarPDF(oid, armada){
 // 2.64: el cuadro chico de aceite de motor, igual que en la orden del Generador. Solo tractos y camiones.
 const ACE_ORDEN={OK:['BIEN',[198,239,206],[0,97,0]],PROXIMO:['PRONTO',[255,235,156],[127,96,0]],CRITICO:['CAMBIAR YA',[255,199,206],[156,0,6]],VENCIDO:['VENCIDO',[192,0,0],[255,255,255]]};
 function cuadroAceite(doc, placa, xDer, yTop, h){
-  const A=S.ace, u=A&&(A.u||[]).find(x=>x.p===placa), e=u&&ACE_ORDEN[u.s]; if(!e) return false;
+  const A=S.ace; let u=A&&(A.u||[]).find(x=>x.p===placa); const vm=u&&prevDe(placa,A).valMotor;
+  if(vm) u={...u, s:'OK', r:u.f, pc:0, uf:vm.fecha, uk:vm.km_no_marca?null:vm.km};      // 2.109: ya cambiado, falta el status
+  const e=u&&ACE_ORDEN[u.s]; if(!e) return false;
   const mil=v=>(v==null||isNaN(v))?'-':Math.round(+v).toLocaleString('en-US').replace(/,/g,' ');
   const dm=f=>f&&String(f).length>=10?String(f).slice(8,10)+'/'+String(f).slice(5,7):'-';
   const bw=92, x=xDer-bw, y=yTop;
