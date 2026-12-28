@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NRSWeUAxyG3LkoyiSBMoGea5j5cqnnY+ucc4BJpWGJk=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-11JGUEbxCUY+UH2gPgjfRXZP7YTVBH6JYS5UJbVJVaU=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -756,7 +756,7 @@ async function cargarYa(partes){
       si('o','ordenes',()=>porCambios('o',()=>sb.from('ordenes').select('*').like('id','OS-%').order('id'),(a,b)=>a.id<b.id?-1:1,completa)),
       si('t','trabajos',()=>porCambios('t',()=>sb.from('trabajos').select('*').like('orden_id','OS-%').order('criticidad',{ascending:false}).order('id'),(a,b)=>(b.criticidad||0)-(a.criticidad||0)||(a.id<b.id?-1:1),completa)),
       si('tc','tecnicos',()=>sb.from('tecnicos').select('*')),
-      si('pb','publicaciones',()=>paquetes(['plan','planes','flota','aceite'],completa)),
+      si('pb','publicaciones',()=>paquetes(['plan','planes','flota','aceite','reportes'],completa)),
       si('rg','registros',()=>sb.from('registros').select('*').gte('fecha',desdeReg).order('creado_en',{ascending:false}).limit(500)),
       si('es','estadias',()=>sb.from('estadias').select('*').eq('activo',true)),
       // 2.58: notas del administrador en el plan (la nube solo se las da a los administradores).
@@ -781,6 +781,7 @@ async function cargarYa(partes){
     const pub=Object.fromEntries((pb.data||[]).map(x=>[x.clave,x]));
     S.plan=(pub.plan&&pub.plan.datos&&pub.plan.datos.u)?pub.plan.datos:null;
     S.ace=(pub.aceite&&pub.aceite.datos&&pub.aceite.datos.u)?pub.aceite.datos:null;
+    S.ultRep=(pub.reportes&&pub.reportes.datos&&pub.reportes.datos.u)||{};      // 2.110: última vez que se reportó cada pendiente
     // Los planes de la semana (hoy y lo proyectado). Si la PC todavía no los publica, el de siempre.
     const sem=(pub.planes&&pub.planes.datos&&pub.planes.datos.d)||[];
     S.planes=sem.length?sem:(S.plan?[{...S.plan,hoy:1}]:[]);
@@ -810,6 +811,7 @@ async function cargarYa(partes){
 }
 // 2.94.6: desde cuándo está reportado cada trabajo de una orden (su pendiente en la nube). Solo se
 // piden los que faltan, así la vuelta de cada 30 s no repite la consulta.
+const ultVez=id=>{ const f=(S.ultRep||{})[id]; return f?`<span title="Última vez que lo reportaron">🔁 última vez ${esc(fechaC(f))}</span>`:''; };
 async function fechasDeReporte(){
   S.repDe=S.repDe||{};
   const abiertas=new Set(S.ord.filter(o=>!CERRADAS.includes(o.estado)).map(o=>o.id));
@@ -1135,7 +1137,7 @@ function item(t, cola){
   const quien = t.cerrado_por ? `<span>${esc(S.tec[t.cerrado_por]||'Técnico')}</span><span>${t.fecha_fin?esc(dia(t.fecha_fin)):fmt(t.cerrado_en)}</span>${t.fecha_fin?subido(t.cerrado_en,fTrab(t)):''}` : '';
   return `<div class="item${t.estado==='ANULADO'||t.estado==='NO_TRABAJADO'?' anul':''}"><span class="crit ${critCls(t.criticidad)}">${t.criticidad}</span><div class="ib">
     <span class="desc">${esc(t.descripcion)}</span>
-    <span class="meta"><span class="pill e-${esc(estado)}">${EST[estado]||esc(estado)}${t.motivo?' · '+esc(t.motivo):''}</span>${t.pendiente_id&&(S.repDe||{})[t.pendiente_id]?`<span title="Desde cuándo está reportado">📅 reportado ${esc(fechaC(S.repDe[t.pendiente_id]))} · ${diasDesde(S.repDe[t.pendiente_id])} d</span>`:''}${t.agregado_por?`<span>Añadido por ${esc(S.tec[t.agregado_por]||'el taller')}</span>`:''}${quien}</span>
+    <span class="meta"><span class="pill e-${esc(estado)}">${EST[estado]||esc(estado)}${t.motivo?' · '+esc(t.motivo):''}</span>${t.pendiente_id&&(S.repDe||{})[t.pendiente_id]?`<span title="Desde cuándo está reportado">📅 reportado ${esc(fechaC(S.repDe[t.pendiente_id]))} · ${diasDesde(S.repDe[t.pendiente_id])} d</span>${ultVez(t.pendiente_id)}`:''}${t.agregado_por?`<span>Añadido por ${esc(S.tec[t.agregado_por]||'el taller')}</span>`:''}${quien}</span>
     ${t.comentario?`<span class="meta">“${esc(t.comentario)}”</span>`:''}
     ${miniaturas(t)}
     ${acc}</div></div>`;
@@ -1757,7 +1759,9 @@ function prevDe(placa, A){
   const ps=(S.prev||[]).filter(p=>p.placa===placa), gen=String((A&&A.gen)||'').slice(0,10);
   const abiertos=ps.filter(p=>p.estado==='POR_VALIDAR');
   // Validado y el status todavía no lo tomó: para todos la unidad ya está cambiada (0 %, estimado).
-  const pendiente=p=>!p.status_estado||(p.status_estado==='APLICADO'&&gen<String(p.status_en||'').slice(0,10));
+  // 2.110: si el status ya trae ese cambio (misma fecha o posterior), manda el status aunque no haya contestado.
+  const ua=((A&&A.u)||[]).find(x=>x.p===placa), yaTomado=p=>!!ua&&!ua.cc&&!!ua.uf&&String(ua.uf).slice(0,10)>=String(p.fecha).slice(0,10);
+  const pendiente=p=>!yaTomado(p)&&(!p.status_estado||(p.status_estado==='APLICADO'&&gen<String(p.status_en||'').slice(0,10)));
   const val=ps.filter(p=>p.estado==='VALIDADO').sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   let valMotor=val.find(p=>p.motor&&p.status_estado!=='OBSERVADO'&&p.status_estado!=='DUPLICADO'&&pendiente(p));
   // la vista simple no baja los preventivos: usa lo que ya vino marcado desde la PC
@@ -2797,7 +2801,7 @@ function pintarGen(nuevaEsp){
   $('gListLb').textContent=lista.length?`Trabajos de ${g.esp} (${g.marcados.size} de ${lista.length} marcados)`:'Trabajos';
   $('gList').innerHTML=lista.length?lista.map(x=>`<label class="gen-i"><input type="checkbox" data-gp="${esc(x.id)}" ${g.marcados.has(x.id)?'checked':''}>
      <span class="crit ${critCls(x.criticidad)}">${x.criticidad}</span><span><span class="desc">${esc(x.descripcion)}</span>
-     <span class="meta">Desde ${esc(dia(x.primer_reporte))} · ${diasDesde(x.primer_reporte)} días</span></span></label>`).join('')
+     <span class="meta">Desde ${esc(dia(x.primer_reporte))} · ${diasDesde(x.primer_reporte)} días ${ultVez(x.id)}</span></span></label>`).join('')
      :`<div class="empty" style="padding:10px"><b>Sin pendientes de ${esc(g.esp||'esta especialidad')}</b>Puedes generar la orden en blanco para anotar lo que se haga.</div>`;
   const ti=(lista[0]&&lista[0].unidad)||(S.flota[P]==='C'?'CARRETA':'TRACTO');
   $('gCondLb').textContent=ti==='CARRETA'?'Responsable':'Conductor';
@@ -2962,7 +2966,7 @@ function pintarPend(){
       <span class="plate">${esc(g.pl)}</span><span class="ot"><b>${g.xs.length} pendiente(s)</b><small>${ti} · ${g.libres} sin orden${S.pEsp==='TODAS'?' · '+esc([...new Set(g.xs.map(x=>x.especialidad))].join(', ')):''}</small></span>
       <span class="crit ${critCls(g.k)}">${g.k}</span></button>
       ${op?g.xs.map(x=>`<div class="item"><span class="crit ${critCls(x.criticidad)}">${x.criticidad}</span><div class="ib"><span class="desc">${esc(x.descripcion)}</span>
-        <span class="meta"><span>${esc(x.especialidad)}</span><span>Desde ${esc(dia(x.primer_reporte))} · ${diasDesde(x.primer_reporte)} días</span>${x.creado_por_nombre?`<span>Añadido por ${esc(x.creado_por_nombre)}${x.traido_en?'':' · aún no en la PC'}</span>`:''}${x.codigo&&x.origen==='celular'?`<span>Checklist ${esc(x.codigo)}</span>`:''}${x.estado==='EN_ORDEN'?`<span class="pill o-GENERADA">En ${esc(enOrden[x.id]||'orden')}</span>`:''}${x.editado_por_nombre?`<span>Editado por ${esc(x.editado_por_nombre)}</span>`:''}</span>
+        <span class="meta"><span>${esc(x.especialidad)}</span><span>Desde ${esc(dia(x.primer_reporte))} · ${diasDesde(x.primer_reporte)} días</span>${ultVez(x.id)}${x.creado_por_nombre?`<span>Añadido por ${esc(x.creado_por_nombre)}${x.traido_en?'':' · aún no en la PC'}</span>`:''}${x.codigo&&x.origen==='celular'?`<span>Checklist ${esc(x.codigo)}</span>`:''}${x.estado==='EN_ORDEN'?`<span class="pill o-GENERADA">En ${esc(enOrden[x.id]||'orden')}</span>`:''}${x.editado_por_nombre?`<span>Editado por ${esc(x.editado_por_nombre)}</span>`:''}</span>
         ${x.estado==='ABIERTO'&&x.origen==='celular'?`<div><button class="btn sm" data-edp="${esc(x.id)}">✏️ Editar</button></div>`:''}</div></div>`).join('')
         +(g.libres?`<div class="item"><span></span><div><button class="btn primary sm" data-pg="${esc(g.pl)}" data-pg-esp="${esc(S.pEsp==='TODAS'?'':S.pEsp)}">Generar orden de ${esc(g.pl)}</button></div></div>`:''):''}</article>`; }).join('');
 }
