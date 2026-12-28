@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nRFIfaEU0uv3Mgtig0Idyc2sATGwvbtE26uuBZad1vg=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kItdUKRYnG4x672ri3m8YuBsjzbZYR1Pw2YNzzazdBI=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -113,6 +113,12 @@ h2.sec{font-family:var(--f-display);font-size:19px;margin:18px 0 8px;letter-spac
 .kpi.rojo b{color:var(--crit)}
 .vida{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:4px}
 .vida i{display:block;height:100%}
+/* 2.108: el estado se ve de lejos, sin tener que leer la etiqueta */
+.orden.ace-VENCIDO,.orden.ace-CRITICO,.orden.tk-ALTO{border-left:6px solid var(--crit);background:var(--crit-bg)}
+.orden.ace-PROXIMO,.orden.tk-MEDIO{border-left:6px solid var(--warn);background:var(--warn-bg)}
+.orden.ace-OK{border-left:6px solid var(--ok)}
+.orden.ace-SIN{border-left:6px solid var(--muted)}
+.orden.ace-VENCIDO .ohead,.orden.ace-CRITICO .ohead,.orden.ace-PROXIMO .ohead,.orden.tk-ALTO .ohead,.orden.tk-MEDIO .ohead{background:transparent}
 .per{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}
 .per:first-child{border-top:0}
 .per b{font-weight:600}
@@ -577,6 +583,11 @@ const EST = {PENDIENTE:'Pendiente',HECHO:'Hecho',NO_SE_PUDO:'No se hizo',ANULADO
 const OEST = {GENERADA:'Generada',EN_TALLER:'En taller',POR_CERRAR:'Por cerrar',CERRADA:'Cerrada',CERRADA_PARCIAL:'Cerrada parcial',ANULADA:'Anulada'};
 const SEM = {VENCIDO:'Vencido',CRITICO:'Crítico',PROXIMO:'Próximo',OK:'Al día','SIN DATO':'Sin dato',INOPERATIVA:'Inoperativa'};
 const SEM_ORDEN = ['VENCIDO','CRITICO','PROXIMO','OK','SIN DATO','INOPERATIVA'];
+// 2.108: clase de la franja. 'SIN DATO' e 'INOPERATIVA' llevan espacio, no sirven de clase.
+const clsSem = s => s==='SIN DATO'||s==='INOPERATIVA'?'SIN':(s||'SIN');
+// Thermo King: lo anotado a mano y lo pasado de 1000 h en rojo, de 500 en ambar.
+// Son las horas que muestra el cuadro de Frank; aqui no se calcula nada.
+const tkSem = u => u.nt||(u.d!=null&&u.d>1000) ? 'tk-ALTO' : (u.d!=null&&u.d>500) ? 'tk-MEDIO' : '';
 const CAT = {MECANICO:'Mecánico',ELECTRICO:'Eléctrico',INFRAESTRUCTURA:'Infraestructura',NEUMATICO:'Neumático',PINTURA:'Pintura',REFRIGERADO:'Refrigerado',ACCESORIO:'Accesorio',IMPLEMENTO:'Implemento',PERMISOLOGIA:'Permisología'};
 const CERRADAS = ['CERRADA','CERRADA_PARCIAL','ANULADA'];
 const ERRORES = {
@@ -1049,7 +1060,7 @@ const esAdm = () => !!(S.me && S.me.es_admin);
 // 2.72: permisos por técnico (los pone el maestro en la nube): foto_opcional, crea_ordenes, cotiza
 const puede = k => !!(S.me && S.me[k]);
 // 2.74: vista simple: sin Aceite, Taller ni Auxilios (no les corresponden)
-const OCULTAS_SIMPLE = ['ace','tal','aux'];
+const OCULTAS_SIMPLE = ['tal','aux'];
 const simple = () => { if(S.me) return !esAdm() && puede('vista_simple'); try{ return !!S.uid && localStorage.getItem('timco_vs')===S.uid; }catch(_){ return false; } };
 const recordarSimple = () => { try{ if(simple()) localStorage.setItem('timco_vs', S.uid); else localStorage.removeItem('timco_vs'); }catch(_){} };
 const fotoLibre = id => esAdm() || (puede('foto_opcional') && !((S.trab.find(t=>t.id===id)||{}).foto_obligatoria));
@@ -1140,7 +1151,7 @@ function pintarThermo(A, el){
   const vieja=u=>{ if(!u.bf) return ''; const d=Math.round((Date.now()-new Date(u.bf+'T00:00:00'))/864e5); return d>15?` · hace ${d} días`:''; };
   let h=aceTabs(A)+`<h2 class="sec">Aceite del Thermo King</h2><p class="sub">Actualizado el ${esc(dia(A.tk.gen))}. Horas de motor. Es referencial: el horómetro sale del abastecimiento y en algunas unidades falla.</p>
     <input type="search" class="buscar" id="bAce" placeholder="Buscar placa del furgón" aria-label="Buscar placa del furgón" value="${esc(S.bAce)}"><div class="list">`;
-  h+=us.length?us.map(u=>`<article class="orden tk"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
+  h+=us.length?us.map(u=>`<article class="orden tk ${tkSem(u)}"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
       <span class="ot"><b>${u.nt?esc(u.nt):u.d==null?'Sin diferencia':`${esc(horas(u.d))} desde el cambio`}</b>
       <small class="ucambio">Último cambio: ${u.ue==='ok'&&u.uh!=null?`<b>${esc(horas(u.uh))}</b>`:`<b style="color:var(--warn)">${u.ue==='ambiguo'?'Ambiguo':'Indeterminado'}</b>${u.uh!=null?` (${esc(horas(u.uh))})`:''}`}${u.uf?` · ${esc(fechaC(u.uf))}`:''}</small>
       <small class="ucambio">Actual: <b>${esc(horas(u.b))}</b>${u.bf?` al ${esc(fechaC(u.bf))}${esc(vieja(u))}`:''}</small>
@@ -1168,7 +1179,7 @@ function pintarAceite(){
   const color = s => s==='VENCIDO'||s==='CRITICO' ? 'var(--crit)' : s==='PROXIMO' ? 'var(--warn)' : s==='OK' ? 'var(--ok)' : 'var(--muted)';
   h+= us.length ? us.map(u=>{ const pv=prevDe(u.p, A), pct=pv.valMotor?0:Math.max(0,Math.min(100,Math.round(u.pc||0)));
     const falta=pv.valMotor?`cambiado el ${dia(pv.valMotor.fecha)} · se recalcula en el próximo status`:u.r==null?'':(u.r<0?`pasada por ${miles(Math.abs(u.r))} km`:`le quedan ${miles(u.r)} km`);
-    return `<article class="orden"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
+    return `<article class="orden ace-${pv.valMotor?'OK':clsSem(u.s)}"><div class="ohead" style="cursor:default"><span class="plate">${esc(u.p)}</span>
       <span class="ot"><b>${esc(u.op||'Sin operación')}</b><small>${esc(falta)}${u.py?` · toca ${esc(dia(u.py))}`:''}</small>
       <small class="ucambio">🛢️ Último cambio: ${u.uf?`<b>${esc(fechaC(u.uf))}</b>`:'sin fecha'}${u.uk!=null?` · <b>${esc(miles(u.uk))} km</b>`:''}${u.km!=null?` · hoy ≈ ${esc(miles(u.km))} km`:''}</small>
       <div class="vida"><i style="width:${pct}%;background:${color(u.s)}"></i></div></span>
