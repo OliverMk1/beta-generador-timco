@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="google" content="notranslate">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-11JGUEbxCUY+UH2gPgjfRXZP7YTVBH6JYS5UJbVJVaU=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-28bwaVuoKHVTEL4+C7dnfvEveMa48NTjVoe25Vq/5As=' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f3a56">
 <title>TIMCO · Taller</title>
@@ -916,6 +916,15 @@ function catsDe(P, nombre){
   if(S.me && mismoNombre(nombre,S.me.nombre) && misEsps().length) return misEsps();
   return g&&g.c?[g.c]:[];
 }
+// 2.112: en cada especialidad salen solo los técnicos de esa especialidad ('A' = arena: todos).
+// Si no se sabe la especialidad de alguien, no se le esconde.
+function tecsDeGrupo(u, grupo){
+  const P=S.planes.find(p=>p.f===S.fPlan);
+  return (u.as||[]).filter(n=>{ if(grupo==='A') return true;
+    const g=((P&&P.cg)||[]).find(x=>mismoNombre(x.n,n)), t=(S.tecs||[]).find(x=>mismoNombre(x.nombre,n));
+    const cs=[...new Set([...catsTec(t), ...(g&&g.c?[g.c]:[])])];
+    return !cs.length||cs.includes(grupo); });
+}
 function porCategoria(lista){
   const m={};
   for(const {u,ws} of lista) for(const w of ws){ const c=w.c||'OTROS'; (m[c]=m[c]||new Map()); if(!m[c].has(u.p)) m[c].set(u.p,{u,ws:[]}); m[c].get(u.p).ws.push(w); }
@@ -1018,9 +1027,10 @@ function unidad(u, ws, grupo, abierta){
   const k='p:'+u.p+':'+grupo, op=S.open.has(k)||(abierta&&!S.open.has('c'+k));
   const ord=S.ord.find(o=>o.placa===u.p && !CERRADAS.includes(o.estado));
   const est=S.est.find(e=>e.placa===u.p), a=cuenta(ws);
+  const as=tecsDeGrupo(u,grupo), cr=grupo==='A'?(u.c||0):ws.filter(w=>(w.k||0)>=8).length, falta=grupo!=='A'&&!as.length;
   return `<article class="orden${abierta?' mia':''}"><button class="ohead" data-u="${esc(k)}" data-ab="${abierta?1:''}" aria-expanded="${op}">
     <span class="plate">${esc(u.p)}</span>
-    <span class="ot"><b>${esc(u.ti||'')}</b><small>${ws.length} trabajo(s)${u.c?` · <span style="color:var(--crit)">${u.c} críticos</span>`:''}${(u.ac==='VENCIDO'||u.ac==='CRITICO')&&!prevDe(u.p,S.ace).valMotor?` · aceite ${esc((SEM[u.ac]||u.ac).toLowerCase())}`:''}</small>${(u.as||[]).length||est?`<span class="meta" style="margin-top:4px">${(u.as||[]).map(x=>`<span class="pill tec${esYo(x)?' yo':''}">${esc(x)}</span>`).join(' ')}${est?`<span class="dias">${diasDesde(est.desde)} días en taller</span>`:''}</span>`:''}</span>
+    <span class="ot"><b>${esc(u.ti||'')}</b><small>${ws.length} trabajo(s)${cr?` · <span style="color:var(--crit)">${cr} crítico${cr===1?'':'s'}</span>`:''}${(u.ac==='VENCIDO'||u.ac==='CRITICO')&&!prevDe(u.p,S.ace).valMotor?` · aceite ${esc((SEM[u.ac]||u.ac).toLowerCase())}`:''}</small>${as.length||falta||est?`<span class="meta" style="margin-top:4px">${falta?'<span>Sin técnico asignado</span>':as.map(x=>`<span class="pill tec${esYo(x)?' yo':''}">${esc(x)}</span>`).join(' ')}${est?`<span class="dias">${diasDesde(est.desde)} días en taller</span>`:''}</span>`:''}</span>
     <span class="prog">${a.t?`${a.h}/${a.t}`:''}</span></button>
     ${notaU(u.p,op)}
     ${op?`${ord?`<div class="item"><span></span><div class="ib"><button class="btn sm primary" data-ir="${esc(ord.id)}">Abrir ${esc(ord.id)} para cerrar</button></div></div>`:''}
